@@ -1,0 +1,97 @@
+-- Genera datos/arbol.json y datos/crafteo_base.json a partir de Path of Building 2.
+package.path = package.path .. ";../runtime/lua/?.lua;../runtime/lua/?/init.lua"
+arg = arg or {}
+local DEST = os.getenv("DEST")
+dofile("HeadlessWrapper.lua") newBuild()
+local json = require("dkjson")
+local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
+local function save(n, t) local f = io.open(DEST .. "/" .. n, "w"); f:write(json.encode(t)); f:close() end
+local tree = build.spec.tree
+-- árbol
+local nodes, edges, seen, types = arr {}, arr {}, {}, {}
+local r1 = function(v) return math.floor(v * 10 + .5) / 10 end
+for id, n in pairs(build.spec.nodes) do
+	local t = tree.nodes[id]
+	if t and t.x and t.type ~= "OnlyImage" then
+		local sd = arr {} for i, l in ipairs(t.sd or {}) do sd[i] = l end
+		local e = { i = id, x = r1(t.x), y = r1(t.y), t = t.type, n = t.dn, s = sd, c = t.icon, a = t.ascendancyName, g = t.group and t.g, at = t.isAttribute, un = t.unlockConstraint and arr(copyTable(t.unlockConstraint.nodes, true)), mc = t.isMultipleChoiceOption, mv = t.isMultipleChoiceVariant, fr = t.isFreeAllocate, cs = t.classesStart and arr(copyTable(t.classesStart, true)) }
+		if t.options then e.o = arr {} for i, o in ipairs(t.options) do local s = arr {} for j, l in ipairs(o.stats or o.sd or {}) do s[j] = l end e.o[i] = { n = o.name or o.dn, s = s, e = o.effectId, u = o.unlockedBy and arr(copyTable(o.unlockedBy, true)) } end end
+		nodes[#nodes + 1] = e
+	end
+end
+for _, c in pairs(tree.connectors) do
+	local a, b = c.nodeId1, c.nodeId2
+	local n1, n2 = tree.nodes[a], tree.nodes[b]
+	if n1 and n2 and n1.type ~= "OnlyImage" and n2.type ~= "OnlyImage" then
+		local k = math.min(a, b) .. ":" .. math.max(a, b)
+		if not seen[k] then seen[k] = true
+			local e = arr { a, b }
+			if c.type ~= "LineConnector" and n1.group == n2.group and n1.o == n2.o and n1.group then e[3] = r1(n1.group.x * (tree.scaleImage or 1)); e[4] = r1(n1.group.y * (tree.scaleImage or 1)) end
+			edges[#edges + 1] = e
+		end
+	end
+end
+local sprites = { file = {}, icons = {} }
+local f = loadfile("TreeData/1_0/tree.lua")()
+for file, m in pairs(f.spriteCoords) do
+	if file == "skills.webp" or file == "frame.webp" then for k, v in pairs(m) do sprites.icons[k] = arr { file == "frame.webp" and 1 or 0, v.x, v.y, v.w, v.h } end end
+end
+local classes = arr {}
+for id, c in pairs(tree.classes) do
+	local l = arr {}
+	for i, a in pairs(c.classes) do if i > 0 then local bg = a.background; l[#l + 1] = { id = i, name = a.name, int = a.internalId } end end
+	classes[#classes + 1] = { id = id, name = c.name, asc = l, str = c.base_str, dex = c.base_dex, int = c.base_int, start = c.startNodeId }
+end
+save("arbol.json", { nodes = nodes, edges = edges, sprites = sprites, classes = classes })
+print("nodos", #nodes, "conexiones", #edges)
+-- crafteo
+local pools, poolKey, bases = arr {}, {}, arr {}
+local mods = {}
+local function peso(item, m)
+	for i, k in ipairs(m.weightKey) do if item.base.tags[k] and not k:find("^genesis_tree") then return m.weightVal[i] end end
+	return 0
+end
+local skip = { Flask = true, Charm = true, ["Transcendent Limb"] = true, ["Fishing Rod"] = true, Tincture = true, Trap = true }
+local function addMod(set, id, m)
+	if not mods[id] then
+		local l = arr {} for i, s in ipairs(m) do l[i] = s end
+		local tg = arr {} for i, s in ipairs(m.modTags or {}) do tg[i] = s end
+		mods[id] = { t = m.type == "Prefix" and "p" or m.type == "Suffix" and "s" or nil, n = m.affix, g = m.group, l = m.level, x = l, tg = tg }
+	end
+	set[#set + 1] = id
+end
+for bid, b in pairs(data.itemBases) do
+	if not skip[b.type] and b.tags and not b.hidden and not b.tags.demigods and not b.tags.not_for_sale and not (b.name or ""):find("DNT") and not (b.name or ""):find("^Rune[fm]") then
+		local item = new("Item"):Item("Rarity: NORMAL\n" .. b.name .. "\nItem Level: 82")
+		if item.base and item.affixes then
+			local ids = arr {}
+			for id, m in pairs(item.affixes) do
+				if (m.type == "Prefix" or m.type == "Suffix") and peso(item, m) > 0 and m.affix ~= "" then ids[#ids + 1] = id end
+			end
+			local des = arr {}
+			for id, m in pairs(LoadModule("Data/ModVeiled")) do
+				if (m.type == "Prefix" or m.type == "Suffix") and peso(item, m) > 0 then des[#des + 1] = id; end
+			end
+			table.sort(ids) table.sort(des)
+			if #ids > 0 then
+				local k = b.type .. "|" .. table.concat(ids, ",") .. "|" .. table.concat(des, ",")
+				if not poolKey[k] then
+					local l1, l2 = arr {}, arr {}
+					for _, id in ipairs(ids) do addMod(l1, id, item.affixes[id]) end
+					for _, id in ipairs(des) do addMod(l2, id, LoadModule("Data/ModVeiled")[id]) end
+					pools[#pools + 1] = { type = b.type, sub = b.subType, mods = l1, des = l2 }
+					poolKey[k] = #pools - 1
+				end
+				local tg = arr {} for t in pairs(b.tags) do tg[#tg + 1] = t end
+				local imp = arr {} for l in (b.implicit or ""):gmatch("[^\n]+") do imp[#imp + 1] = l end
+				bases[#bases + 1] = { n = b.name, t = b.type, st = b.subType, p = poolKey[k], l = b.req and b.req.level or 1, imp = imp, tg = tg, ar = b.armour and (b.armour.ArmourBaseMax or b.armour.Armour), ev = b.armour and b.armour.Evasion, es = b.armour and b.armour.EnergyShield, id = bid }
+			end
+		end
+	end
+end
+local ess = arr {}
+for id, e in pairs(data.essences) do local m = {} for k, v in pairs(e.mods) do m[k] = v; local x = data.itemMods.Item[v] or (data.itemMods.Exclusive or {})[v] if x then addMod({}, v, x) end end ess[#ess + 1] = { n = e.name, ty = e.type, l = e.tierLevel, m = m, id = id } end
+save("crafteo_base.json", { pools = pools, bases = bases, mods = mods, essences = ess })
+print("bases", #bases, "grupos", #pools, "esencias", #ess)
+local miss = 0 for _, e in ipairs(ess) do for k, v in pairs(e.m) do if not mods[v] then miss = miss + 1 if miss < 6 then print("falta", e.n, k, v) end end end end print("mods de esencia sin datos", miss)
+for k in pairs(data.itemMods) do io.write(k, " ") end print()

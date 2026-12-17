@@ -1,0 +1,5 @@
+dist/
+recursos/happyexile.rc
+icono_windows_amd64.syso
+datos/crafteo_base.json
+__pycache__/

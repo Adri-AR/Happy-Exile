@@ -1,0 +1,41 @@
+HAPPY EXILE 1.5
+Planificador de builds y simulador de crafteo para Path of Exile 2.
+
+INSTALAR (versión portable)
+1. Extrae el zip en la carpeta que quieras (no lo abras desde dentro del zip).
+2. Abre "Happy Exile.exe". La primera vez tarda unos segundos en prepararse.
+
+Si Windows muestra "Windows protegió su PC", es porque el programa no tiene firma digital
+de pago. Pulsa "Más información" y "Ejecutar de todas formas" solo si te lo ha pasado
+alguien de confianza.
+
+TUS DATOS
+La carpeta "datos" guarda tus builds y ajustes. Para pasar a otro PC, cópiala entera.
+Para compartir el programa, comparte el zip original, sin tu carpeta "datos".
+
+ACTUALIZAR
+Happy Exile avisa cuando hay una versión nueva y se actualiza solo con un botón. Tus builds se
+conservan. También puedes mirarlo en Ajustes.
+
+IMPORTAR UN PERSONAJE
+poe.ninja: abre el personaje y copia su código de Path of Building.
+Path of Building: Import/Export Build > Generate > Copy.
+
+GUÍAS
+En "Guías y comparar" se abren las guías de Maxroll y Mobalytics en tu navegador. Descarga su
+archivo .build (el formato oficial del juego) y Happy Exile lo encuentra solo en Descargas.
+
+PRECIOS
+Se renuevan solos cada hora, que es cada cuanto los publica poe.ninja.
+Los únicos, gemas y materiales llevan el precio de poe.ninja. Los objetos raros no cotizan:
+el signo ≈ indica lo que costaría craftear uno parecido. Puedes poner tú el precio.
+
+PROBABILIDADES DE CRAFTEO
+Grinding Gear Games no publica los pesos reales. Los que se usan son estimaciones de la
+comunidad y están en "pesos/pesos.json". Puedes sustituir ese archivo por uno más nuevo.
+
+Necesita Windows 10 u 11 de 64 bits y Edge o Chrome. Los precios requieren internet.
+Para desinstalar la versión portable, borra la carpeta. Si usaste el instalador, hazlo desde
+Configuración > Aplicaciones de Windows.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

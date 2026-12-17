@@ -1,0 +1,34 @@
+# Al subir un cambio a main con un número nuevo en VERSION, compila y publica esa versión.
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publicar
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          V=$(tr -d ' \r\n' < VERSION); echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "hace_falta=no" >> "$GITHUB_OUTPUT"; echo "La $V ya está publicada."; else echo "hace_falta=si" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.hace_falta == 'si'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - if: steps.v.outputs.hace_falta == 'si'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis binutils-mingw-w64-x86-64
+      - if: steps.v.outputs.hace_falta == 'si'
+        run: bash tools/publicar.sh "$GITHUB_REPOSITORY"
+      - if: steps.v.outputs.hace_falta == 'si'
+        run: |
+          V=${{ steps.v.outputs.v }}
+          awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' NOVEDADES.md > /tmp/notas.md
+          gh release create "v$V" dist/*-instalador.exe dist/*-portable.zip --title "Happy Exile $V" --notes-file /tmp/notas.md --target "$GITHUB_SHA"

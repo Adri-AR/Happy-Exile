@@ -1,0 +1,19 @@
+//go:build !windows
+
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+func hide(c *exec.Cmd)            {}
+func alert(s string)              { fmt.Println(s) }
+func knownFolder(k string) string { return os.Getenv("HAPPY_" + k) }
+func refreshIcon()                {}
+func openURL(u string)            { fmt.Println("abrir", u) }
+func openWindow(u string) {
+	fmt.Println("Happy Exile está en", u)
+	select {}
+}

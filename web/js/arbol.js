@@ -1,0 +1,106 @@
+import { fill, $, h, L, S, D, cfg, nf, pct, M, N, eng, fail, deltas, toast, dialog } from './base.js';
+import { act } from './app.js';
+const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
+const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
+const img = {}; const load = n => img[n] || (img[n] = new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[n + '!'] = i; ok(i); }; i.onerror = no; i.src = 'img/' + n; }));
+let cam = null;
+// colores del tema, leídos una vez
+let pal = {}; addEventListener('tema', () => { pal = {}; });
+const co = (k, d) => pal[k] ||= getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim() || d;
+export const ATTR = [['Fuerza', 'Strength'], ['Destreza', 'Dexterity'], ['Inteligencia', 'Intelligence']];
+
+export function arbol(root) {
+  root.className = 'vista llena';
+  const T = D.arbol, cv = h('canvas', { id: 'lienzo', tabIndex: 0, 'aria-label': L('Árbol de pasivas', 'Passive tree') }), cx = cv.getContext('2d');
+  const info = h('div'), sug = h('div'), globo = h('div.globo', { hidden: true });
+  const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(T.nodes.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
+  const count = h('div.tenue.mini');
+  let match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
+  fill(root, cv, h('div.sobre.izq', info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
+  const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
+  const size = () => { const r = root.getBoundingClientRect(), k = devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; paint(); };
+  const bounds = ns => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const n of ns) { a = Math.min(a, n.x); b = Math.min(b, n.y); c = Math.max(c, n.x); d = Math.max(d, n.y); } return [a, b, c, d]; };
+  const fit = (ns, pad = 900) => { if (!ns.length) return; const [a, b, c, d] = bounds(ns), r = root.getBoundingClientRect(), w = Math.max(300, r.width - 340); const z = Math.min(w / (c - a + pad * 2), r.height / (d - b + pad * 2), .35); cam = { x: (a + c) / 2 - 170 / z, y: (b + d) / 2, z }; paint(); };
+  const center = () => { const ns = [...alloc].map(i => D.nodo.get(i)).filter(n => n && !n.a); const st = D.nodo.get(T.classes.find(c => c.id === S.b.classId)?.start); fit(ns.length > 3 ? ns : [st], ns.length > 3 ? 900 : 2600); };
+  const centerAsc = () => { const ns = T.nodes.filter(n => n.a && n.a === S.b.asc); if (!ns.length) return toast(L('Elige antes una ascendencia: pulsa el nombre de tu clase, arriba.', 'Pick an ascendancy first: press your class name, at the top.')); fit(ns, 300); };
+  const zoom = (f, px, py) => { const r = cv.getBoundingClientRect(); px ??= r.width / 2; py ??= r.height / 2; const wx = cam.x + (px - r.width / 2) / cam.z, wy = cam.y + (py - r.height / 2) / cam.z; cam.z = Math.max(.012, Math.min(1.2, cam.z * f)); cam.x = wx - (px - r.width / 2) / cam.z; cam.y = wy - (py - r.height / 2) / cam.z; paint(); };
+  let raf; const paint = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+  function draw() {
+    if (!cam || !cv.width) return; const k = devicePixelRatio || 1, W = cv.width, H = cv.height, z = cam.z * k;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = co('arbol', '#131927'); cx.fillRect(0, 0, W, H);
+    cx.setTransform(z, 0, 0, z, W / 2 - cam.x * z, H / 2 - cam.y * z);
+    const x0 = cam.x - W / 2 / z - 200, x1 = cam.x + W / 2 / z + 200, y0 = cam.y - H / 2 / z - 200, y1 = cam.y + H / 2 / z + 200, inV = n => n.x > x0 && n.x < x1 && n.y > y0 && n.y < y1;
+    const far = cam.z < .055, lw = Math.max(9, 1.3 / cam.z);
+    const styles = [[co('rama', '#4a587c'), lw], ['#f0b452', lw * 1.7], ['#ffe2a6', lw * 1.7], ['#f08a76', lw * 1.7], ['#86bdf0', lw * 1.5]], P = styles.map(() => new Path2D());
+    for (const e of T.edges) {
+      const a = D.nodo.get(e[0]), b = D.nodo.get(e[1]); if (!vis(a) || !vis(b) || (!inV(a) && !inV(b))) continue;
+      const A = alloc.has(a.i), B = alloc.has(b.i); let s = 0;
+      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = 2; else if (other && other.has(a.i) && other.has(b.i)) s = 4;
+      const p = P[s];
+      if (e.length > 2) { const r = Math.hypot(a.x - e[2], a.y - e[3]); let t0 = Math.atan2(a.y - e[3], a.x - e[2]), t1 = Math.atan2(b.y - e[3], b.x - e[2]), d = t1 - t0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; p.moveTo(a.x, a.y); p.arc(e[2], e[3], r, t0, t0 + d, d < 0); }
+      else { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); }
+    }
+    styles.forEach(([c, w], i) => { cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(P[i]); });
+    const sk = img['skills.webp!'], fr = img['frame.webp!'], I = T.sprites.icons;
+    for (const n of T.nodes) {
+      if (!R[n.t] || !vis(n) || !inV(n)) continue;
+      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1), dim = match && !match.has(n.i);
+      cx.globalAlpha = dim ? .22 : 1;
+      if (far || !sk) { cx.fillStyle = on ? '#f0b452' : can ? '#ffe2a6' : other?.has(n.i) ? '#86bdf0' : n.t === 'Normal' ? co('nudo', '#5b6a90') : co('nudo2', '#8c9cc6'); cx.beginPath(); cx.arc(n.x, n.y, r * (n.t === 'Normal' ? .8 : 1), 0, 7); cx.fill(); }
+      else {
+        const ic = I[(over[n.i]?.icon) || n.c]; if (!on && !can) cx.globalAlpha *= .62;
+        if (ic && n.t !== 'Socket') { cx.save(); cx.beginPath(); cx.arc(n.x, n.y, r * .8, 0, 7); cx.clip(); cx.drawImage(sk, ic[1], ic[2], ic[3], ic[4], n.x - r * .8, n.y - r * .8, r * 1.6, r * 1.6); cx.restore(); }
+        cx.globalAlpha = dim ? .22 : 1; const f = I[(FR[n.t] || FR.Normal)[on ? 2 : can ? 1 : 0]]; if (f) { const g = n.t === 'Keystone' ? 1.28 : 1.22; cx.drawImage(fr, f[1], f[2], f[3], f[4], n.x - r * g, n.y - r * g, r * g * 2, r * g * 2); }
+      }
+      cx.globalAlpha = 1;
+      const ring = deps.has(n.i) ? '#f08a76' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
+      if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
+    }
+  }
+  const at = e => { const r = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z; let b = null, bd = 1e9; for (const n of T.nodes) { if (!R[n.t] || !vis(n)) continue; const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(R[n.t] * 1.1, 7 / cam.z); if (d < lim && d < bd) { bd = d; b = n; } } return b; };
+  let seq = 0, tm;
+  const tip = (n, e) => {
+    if (!n) { globo.hidden = true; return; }
+    const o = over[n.i], sd = o?.sd?.length ? o.sd : n.s;
+    const body = h('div.tenue', L('Calculando…', 'Calculating…'));
+    fill(globo, h('h3', o?.n || n.n, n.t === 'Keystone' && h('span.mini.ojo', L(' clave', ' keystone'))), sd.map(s => h('p', M(s))), n.o && !o ? h('p.tenue', L('Al pulsar eliges una opción.', 'Click to choose an option.')) : null, h('hr', { style: 'border:0;border-top:1px solid var(--linea)' }), body);
+    globo.hidden = false; place(e); const my = ++seq; clearTimeout(tm);
+    tm = setTimeout(async () => { try { const r = await eng('nodeInfo', { id: n.i, delta: true }); if (my !== seq) return; path = new Set(r.path); deps = new Set(r.deps); paint();
+      body.className = ''; fill(body, ...(r.alloc ? [h('p.baja', L(`Quitarlo libera ${r.deps.length} ${r.deps.length === 1 ? 'punto' : 'puntos'}`, `Removing it frees ${r.deps.length} ${r.deps.length === 1 ? 'point' : 'points'}`))] : r.path.length ? [h('p.ojo', L(`Cuesta ${r.path.length} ${r.path.length === 1 ? 'punto' : 'puntos'}`, `Costs ${r.path.length} ${r.path.length === 1 ? 'point' : 'points'}`))] : [h('p.tenue', granted.has(n.i) ? L('Lo da un objeto.', 'Granted by an item.') : L('No se puede llegar desde aquí.', 'Cannot be reached from here.'))]), r.after ? deltas(r.before, r.after, 8) : ''); place(e); } catch { } }, 70);
+  };
+  const place = e => { const g = globo.getBoundingClientRect(); globo.style.left = Math.min(e.clientX + 18, innerWidth - g.width - 12) + 'px'; globo.style.top = Math.max(8, Math.min(e.clientY + 18, innerHeight - g.height - 12)) + 'px'; };
+  let drag = null;
+  cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, m: false }; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => {
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.m || Math.hypot(dx, dy) > 5) { drag.m = true; cv.classList.add('ag'); cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; globo.hidden = true; paint(); } return; }
+    const n = at(e); if (n !== hot) { hot = n; seq++; path = new Set(); deps = new Set(); cv.classList.toggle('nodo', !!n); paint(); tip(n, e); } else if (n) place(e);
+  };
+  cv.onpointerup = e => { const d = drag; drag = null; cv.classList.remove('ag'); if (d && !d.m) { const n = at(e); if (n) click(n); } };
+  cv.onpointerleave = () => { hot = null; seq++; globo.hidden = true; path = new Set(); deps = new Set(); paint(); };
+  cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0013), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  async function click(n) {
+    if (S.busy) return; globo.hidden = true;
+    if (n.at || (n.mv && n.o)) {
+      const opts = n.o.map((o, i) => ({ o, i })).filter(({ o }) => !o.u || o.u.some(u => alloc.has(u)));
+      const { close } = dialog(L('Elige qué te da este nodo', 'Choose what this node gives'), h('div.col', opts.map(({ o, i }) => h('button', { style: 'text-align:left', onclick: () => { close(); act('node', n.at ? { id: n.i, attr: i + 1 } : { id: n.i, variant: o.e }); } }, h('b', n.at ? M(o.s[0] || o.n) : o.n), n.at ? null : h('div.mini', o.s.map(s => h('div', M(s)))))), alloc.has(n.i) ? h('button.li', { onclick: () => { close(); act('node', { id: n.i }); } }, L('Quitar este nodo', 'Remove this node')) : null)); return;
+    }
+    const before = S.b; const r = await act('node', { id: n.i }); if (r && r !== before && before.points.used - r.points.used > 5) toast(L(`Has quitado ${before.points.used - r.points.used} puntos. Puedes deshacerlo con Ctrl+Z.`, `You removed ${before.points.used - r.points.used} points. Undo with Ctrl+Z.`));
+  }
+  const suggest = async goal => {
+    fill(sug, h('p.tenue', L('Buscando…', 'Searching…')));
+    try { const r = await eng('suggestNodes', { goal, depth: 8 }); hi = new Set(r.list.map(x => x.id)); paint();
+      fill(sug, h('p.mini.tenue', { style: 'margin-top:8px' }, L('Los que más dan por punto gastado, a 8 puntos o menos:', 'Best value per point spent, within 8 points:')), r.list.length ? h('div.lista', { style: 'max-height:38vh' }, r.list.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: async () => { await act('node', { id: x.id }); suggest(goal); }, onmouseenter: () => { const n = D.nodo.get(x.id); eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); if (cam.z < .05) cam.z = .09; cam.x = n.x - 170 / cam.z; cam.y = n.y; paint(); } }, h('span', x.name, h('small', L(`${x.cost} puntos`, `${x.cost} points`))), h('b.sube', '+' + pct(goal === 'def' ? x.ehp : x.dps))))) : h('p', L('No hay nada cerca que mejore eso.', 'Nothing nearby improves that.'))); } catch (e) { fail(e); }
+  };
+  const update = () => {
+    const b = S.b; alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; path = new Set(); deps = new Set();
+    const p = b.points, sh = p.w1 + p.w2 + p.w3 - Math.max(p.w1, p.w2, p.w3);
+    fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), h('div.fila.entre.mini.tenue', { style: 'margin-bottom:8px' }, h('span', L('Ascendencia', 'Ascendancy')), h('span', `${p.asc} / 8`)), p.w1 + p.w2 ? h('div.fila.entre.mini.tenue', h('span', L('Por juego de armas', 'Per weapon set')), h('span', `${p.w1} / ${p.w2}`)) : '',
+      h('div.fila', { style: 'margin-bottom:10px' }, h('button', { onclick: () => suggest('dps') }, L('Más daño', 'More damage')), h('button', { onclick: () => suggest('def') }, L('Más aguante', 'More toughness'))), S.other ? h('label.fila.mini', { style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: !!S.showOther, onchange: e => { S.showOther = e.target.checked; update(); } }), L('Ver en azul el árbol de «', 'Show in blue the tree of “') + S.otherName + L('»', '”')) : '',
+      cfg.mode === 'adv' ? h('button.li.mini', { onclick: () => { hi = new Set(); act('resetTree'); } }, L('Vaciar el árbol', 'Clear the tree')) : '');
+    paint();
+  };
+  const ro = new ResizeObserver(() => { if (cv.isConnected) size(); else ro.disconnect(); }); ro.observe(root);
+  update(); const id = S.name + S.b.classId; if (!cam || cam.id !== id) { requestAnimationFrame(() => { center(); cam.id = id; }); }
+  Promise.all([load('skills.webp'), load('frame.webp')]).then(paint);
+  return { update };
+}

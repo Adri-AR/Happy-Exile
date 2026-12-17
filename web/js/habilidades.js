@@ -1,0 +1,39 @@
+import { fill, h, L, S, cfg, nf, pct, big, N, eng, fail, dialog, gemDot, icon } from './base.js';
+import { act, buscaGema } from './app.js';
+import { gema, habUrl } from './visual.js';
+
+export function habilidades(root, arg) {
+  const addMain = () => { const { close } = dialog(L('Añadir habilidad', 'Add skill'), buscaGema(g => !g.support, g => { close(); act('skill', { action: 'addGroup', gem: g.id }); })); };
+  async function mejores(i) {
+    const list = h('div', h('p.tenue', L('Probando cada gema de apoyo compatible…', 'Trying every compatible support gem…'))), g = S.b.skills[i];
+    let lin = false;
+    const { close } = dialog(L('Mejores apoyos para ', 'Best supports for ') + N(g.skills[0] || g.display), h('div', h('p', L('Cada gema se ha probado en tu build. El porcentaje es el daño que ganas. Las que exigen una condición, como un enemigo congelado, solo cuentan si la has marcado en «Situación de combate».', 'Each gem was tried on your build. The percentage is the damage you gain. Gems that need a condition, such as a frozen enemy, only count if you set it in “Combat situation”.')),
+      h('label.fila.mini', h('input', { type: 'checkbox', onchange: e => { lin = e.target.checked; load(); } }), L('Incluir gemas de linaje (raras y caras)', 'Include lineage gems (rare and expensive)')), list), { big: true });
+    const load = async () => {
+      try {
+        const r = await eng('suggestSupports', { group: i + 1, lineage: lin });
+        fill(list, r.list.length ? h('div.lista', r.list.map(x => h('button', { onclick: async () => { close(); await act('skill', { action: 'addGem', group: i + 1, gem: x.id }); } }, gema(x, 34), h('span', N(x.name), h('small', x.desc || x.tags)), h('b.sube', '+' + pct(x.gain))))) : h('p.tenue', L('Ninguna sube el daño con lo que tienes ahora. Comprueba que el grupo tiene una habilidad que haga daño.', 'None raise damage with your current setup. Check that this group has a damaging skill.')));
+      } catch (e) { fail(e); }
+    }; load();
+  }
+  const draw = () => {
+    const b = S.b, o = b.options;
+    const OPT = { statSet: L('Parte de la habilidad que se calcula', 'Part of the skill being calculated'), part: L('Modo de uso', 'Mode'), minion: L('Esbirro', 'Minion'), minionSkill: L('Habilidad del esbirro', 'Minion skill') };
+    fill(root, h('div.cab', h('div', h('h1', L('Habilidades', 'Skills')), h('p', L('La habilidad resaltada es la que se usa para calcular tu daño.', 'The highlighted skill is the one used to calculate your damage.'))), h('button.pri', { onclick: addMain }, L('Añadir habilidad', 'Add skill'))),
+      ...b.skills.map((g, i) => {
+        const isMain = b.main === i + 1, act1 = g.gems.filter(x => !x.support), nSup = g.gems.filter(x => x.support).length;
+        if (cfg.mode === 'simple' && g.source && !isMain) return null;
+        const arte = habUrl(act1[0]?.eff); return h('section.grupo', { class: (isMain ? 'pral ' : '') + (g.enabled ? '' : 'off') + (arte ? ' arte' : ''), style: arte ? `--arte:url(${arte})` : '' }, h('div.fila.entre', h('h2.fila', act1[0] && gema(act1[0], 48), act1.length ? act1.map(x => N(x.name)).join(', ') : N(g.display) || L('Solo apoyos', 'Supports only'), g.source && h('span.mini.tenue', L(' (viene de un objeto o del árbol)', ' (from an item or the tree)'))),
+          h('div.fila', !isMain && act1.length ? h('button', { onclick: () => act('skill', { action: 'main', group: i + 1 }) }, L('Usar como principal', 'Use as main')) : null, act1.length || g.source ? h('button', { onclick: () => mejores(i) }, L('Mejores apoyos', 'Best supports')) : null,
+            h('button.li', { onclick: () => act('skill', { action: 'toggle', group: i + 1 }) }, g.enabled ? L('Desactivar', 'Turn off') : L('Activar', 'Turn on')), !g.source && h('button.li', { onclick: () => act('skill', { action: 'removeGroup', group: i + 1 }) }, L('Quitar', 'Remove')))),
+          g.skills.length > 1 && isMain ? h('label.fila.mini', { style: 'margin-top:6px' }, L('Calcular', 'Calculate'), h('select', { onchange: e => act('skill', { action: 'main', group: i + 1, skill: +e.target.value }) }, g.skills.map((s, k) => h('option', { value: k + 1, selected: g.mainSkill === k + 1 }, N(s))))) : null,
+          isMain ? h('div.fila.mini', { style: 'margin-top:6px' }, Object.keys(OPT).filter(k => o[k]).map(k => h('label.fila', OPT[k], h('select', { onchange: e => act('skill', { action: 'option', group: i + 1, key: k, value: +e.target.value }) }, o[k].list.map((t, j) => h('option', { value: j + 1, selected: o[k].sel === j + 1 }, N(t))))))) : null,
+          act1.map(x => { const j = g.gems.indexOf(x); return g.source ? null : h('div.fila.mini', { style: 'margin-top:10px' }, act1.length > 1 ? h('b', N(x.name)) : null, h('label.tenue', L('Nivel ', 'Level '), h('input.num', { type: 'number', min: 1, max: 40, value: x.level, onchange: e => act('skill', { action: 'gem', group: i + 1, gemIndex: j + 1, level: Math.max(1, Math.min(40, +e.target.value || 1)) }) })), h('label.tenue', L('Calidad ', 'Quality '), h('input.num', { type: 'number', min: 0, max: 30, value: x.quality || 0, onchange: e => act('skill', { action: 'gem', group: i + 1, gemIndex: j + 1, quality: Math.max(0, Math.min(30, +e.target.value || 0)) }) })), x.err ? h('span.mal', x.err) : null); }),
+          h('div.apoyos', g.gems.map((x, j) => x.support ? h('div.apoyo', { 'data-tip': x.tags || N(x.name) }, gema(x, 44), h('span', N(x.name)), g.source ? null : h('button', { 'aria-label': L('Quitar ', 'Remove ') + x.name, onclick: () => act('skill', { action: 'removeGem', group: i + 1, gemIndex: j + 1 }) }, '×')) : null), !g.source && act1.length ? Array.from({ length: Math.max(0, 5 - nSup) }, () => h('button.apoyo.hueca', { onclick: () => mejores(i) }, h('span.gpt', { style: 'width:44px;height:44px' }, '+'), h('span', L('Añadir apoyo', 'Add support')))) : null),
+          h('div.fila.entre', { style: 'margin-top:8px' }, h('button.li', { onclick: () => { const { close } = dialog(L('Añadir gema de apoyo', 'Add support gem'), buscaGema(x => x.support, x => { close(); act('skill', { action: 'addGem', group: i + 1, gem: x.id }); })); } }, L('Añadir apoyo a mano', 'Add a support yourself')),
+            cfg.mode === 'adv' ? h('label.fila.mini', h('input', { type: 'checkbox', checked: g.full, onchange: () => act('skill', { action: 'full', group: i + 1 }) }), L('Sumar al daño total de la build', 'Include in full build damage')) : h('span.tenue.mini', nSup > 5 ? L('En el juego caben como mucho 5 apoyos por habilidad.', 'In game a skill fits at most 5 supports.') : '')));
+      }).filter(Boolean), b.skills.length ? null : h('div.panel', h('p', L('Aún no hay habilidades. Añade la que más vayas a usar.', 'No skills yet. Add the one you will use the most.')), h('button.pri', { onclick: addMain }, L('Añadir habilidad', 'Add skill'))));
+  };
+  draw(); if (arg === 'apoyos') mejores(S.b.main - 1);
+  return { update: draw };
+}

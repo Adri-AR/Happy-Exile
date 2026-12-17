@@ -1,0 +1,21 @@
+1 ICON "happyexile.ico"
+1 VERSIONINFO
+FILEVERSION @COMAS@
+PRODUCTVERSION @COMAS@
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "0c0a04b0"
+  BEGIN
+   VALUE "FileDescription", "Happy Exile"
+   VALUE "ProductName", "Happy Exile"
+   VALUE "FileVersion", "@V@"
+   VALUE "ProductVersion", "@V@"
+   VALUE "OriginalFilename", "Happy Exile.exe"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0c0a, 0x04b0
+ END
+END

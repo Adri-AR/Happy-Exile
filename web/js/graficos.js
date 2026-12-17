@@ -1,0 +1,48 @@
+import { fill, h, L, S, D, cfg, nf, big, pct, N, eng, fail, slotName } from './base.js';
+import { go } from './app.js';
+import { ic, gema } from './visual.js';
+import { itemTitle } from './equipo.js';
+// colores validados para daltonismo sobre el fondo de los paneles; cada tipo conserva siempre el suyo
+export const TIPO = { Physical: ['Físico', 'Physical', 'var(--g1)', 'fisico'], Fire: ['Fuego', 'Fire', 'var(--g2)', 'fuego'], Cold: ['Hielo', 'Cold', 'var(--g3)', 'hielo'], Lightning: ['Rayo', 'Lightning', 'var(--g4)', 'rayo'], Chaos: ['Caos', 'Chaos', 'var(--g5)', 'caos'] };
+const uno = 'var(--g3)';
+const DOT = { BleedDPS: ['Sangrado', 'Bleeding'], IgniteDPS: ['Ignición', 'Ignite'], PoisonDPS: ['Veneno', 'Poison'], TotalDot: ['Daño continuo', 'Damage over time'], DecayDPS: ['Decaimiento', 'Decay'], ImpaleDPS: ['Empalamiento', 'Impale'], CausticGroundDPS: ['Suelo cáustico', 'Caustic ground'], BurningGroundDPS: ['Suelo ardiente', 'Burning ground'] };
+const EN = { None: ['Enemigo normal', 'Normal enemy'], Boss: ['Jefe', 'Boss'], Pinnacle: ['Jefe cumbre', 'Pinnacle boss'], Uber: ['Jefe cumbre supremo', 'Uber pinnacle boss'] };
+/** Barras horizontales: filas {l, v, t, c, i, tip}; ref dibuja una línea de referencia con nombre. */
+export function barras(rows, { max, fmt = big, ref, refName, color = uno } = {}) {
+  const M = max || Math.max(...rows.map(r => r.v), ref || 0, 1e-9);
+  return h('div.gbar', rows.map(r => h('div.gf', { 'data-tip': r.tip || `${r.n || ''} ${r.t || fmt(r.v)}`.trim(), tabIndex: 0 }, h('span.gl', r.i || null, r.l), h('span.gp', h('i', { style: `width:${Math.max(0, Math.min(100, r.v / M * 100))}%;background:${r.c || color}` }), ref ? h('em', { style: `left:${ref / M * 100}%` }) : null), h('b', r.t || fmt(r.v)))), ref ? h('p.gref', h('span'), refName) : null);
+}
+export function apilada(parts, total) {
+  const T = total || parts.reduce((a, p) => a + p.v, 0); if (!T) return null;
+  return h('div', h('div.gapi', parts.filter(p => p.v > 0).map(p => h('i', { style: `flex:${p.v} 1 0;background:${p.c}`, 'data-tip': `${p.n}: ${pct(p.v / T, 0)} (${big(p.v)})`, tabIndex: 0 }))), h('div.gley', parts.filter(p => p.v > 0).map(p => h('span', h('i', { style: 'background:' + p.c }), p.i || null, p.n, ' ', h('b', pct(p.v / T, 0))))));
+}
+export function graficos(root) {
+  let d = null, rev = -1, od = null, orev = null;
+  const panel = (t, sub, body, cls) => h('section.panel' + (cls ? '.' + cls : ''), h('h2', t), h('p.tenue.mini', sub), body);
+  const draw = () => {
+    const b = S.b, m = b.m, o = S.other;
+    const head = h('div.cab', h('div', h('h1', L('Gráficos', 'Charts')), h('p', L('Pasa el ratón por una barra para ver el detalle.', 'Hover a bar for details.'))), h('button', { onclick: () => go('comparar') }, L('Comparar con otra build', 'Compare with another build')));
+    if (!d) return fill(root, head, h('p.tenue', L('Calculando…', 'Calculating…')));
+    const tp = Object.keys(TIPO).map(k => ({ n: L(TIPO[k][0], TIPO[k][1]), v: d.types[k] || 0, c: TIPO[k][2], i: ic(TIPO[k][3], 16) })), sumT = tp.reduce((a, t) => a + t.v, 0), dots = Object.entries(d.dots || {}).filter(([k]) => DOT[k]);
+    const res = Object.keys(TIPO).filter(k => k !== 'Physical').map(k => ({ l: L(TIPO[k][0], TIPO[k][1]), i: ic(TIPO[k][3], 17), v: Math.max(0, m[k + 'Resist'] || 0), c: TIPO[k][2], t: nf(m[k + 'Resist'] || 0) + ' %', tip: L(`Tienes ${nf(m[k + 'Resist'] || 0)} %. Máximo: ${nf(m[k + 'ResistMax'] || 75)} %.`, `You have ${nf(m[k + 'Resist'] || 0)} %. Cap: ${nf(m[k + 'ResistMax'] || 75)} %.`) + ((m[k + 'ResistOverCap'] || 0) > 0 ? L(` Te sobra un ${nf(m[k + 'ResistOverCap'])} %, útil contra maldiciones.`, ` ${nf(m[k + 'ResistOverCap'])} % to spare, useful against curses.`) : '') }));
+    const hits = Object.keys(TIPO).map(k => ({ l: L(TIPO[k][0], TIPO[k][1]), i: ic(TIPO[k][3], 17), v: m[k + 'MaximumHitTaken'] || 0, c: TIPO[k][2], tip: L(`Un solo golpe de más de ${big(m[k + 'MaximumHitTaken'])} te mata con la vida llena.`, `A single hit above ${big(m[k + 'MaximumHitTaken'])} kills you from full life.`) })).filter(x => x.v < 1e100);
+    const pool = [{ n: L('Vida', 'Life'), v: m.Life || 0, c: 'var(--g2)' }, { n: L('Escudo de energía', 'Energy shield'), v: m.EnergyShield || 0, c: 'var(--g3)' }, { n: L('Barrera rúnica', 'Runic ward'), v: m.Ward || 0, c: 'var(--g4)' }];
+    const defs = [['Armour', 'Reducción de golpes físicos', 'Physical hit reduction', m.PhysicalDamageReduction], ['Evasion', 'Probabilidad de esquivar', 'Chance to evade', m.MeleeEvadeChance ?? m.EvadeChance], ['Block', 'Probabilidad de bloquear', 'Chance to block', m.EffectiveBlockChance], ['SpellBlock', 'Bloquear hechizos', 'Spell block', m.EffectiveSpellBlockChance], ['Deflect', 'Probabilidad de desviar', 'Chance to deflect', m.DeflectChance]].filter(x => x[3] > 0).map(x => ({ l: L(x[1], x[2]), v: x[3], t: nf(x[3]) + ' %' }));
+    const sup = d.supports.slice().sort((a, b) => b.share - a.share).map(s => ({ l: N(s.name), i: gema(b.skills[b.main - 1].gems[s.i - 1] || { name: s.name }, 22), v: Math.max(0, s.share), t: '+' + pct(s.share, 0), tip: L(`Con ${N(s.name)} haces un ${pct(s.share)} más de daño que sin ella.`, `With ${N(s.name)} you deal ${pct(s.share)} more damage than without it.`) }));
+    const part = k => d.slots.filter(s => s[k] > .004).sort((a, b) => b[k] - a[k]).slice(0, 10).map(s => ({ l: slotName(s.slot), v: s[k], t: '+' + pct(s[k], 0), tip: `${itemTitle(b.items[s.item])}: +${pct(s[k])}` }));
+    const eD = d.enemies.map(e => ({ l: L(...EN[e.id]), v: e.dps || 0 })), eH = d.enemies.map(e => ({ l: L(...EN[e.id]), v: e.hits || 0, t: nf(e.hits, 1) }));
+    fill(root, head, h('div.gg',
+      panel(L('Qué tipo de daño haces', 'What damage you deal'), d.minion ? L('Daño de golpe de tus esbirros, por tipo.', 'Your minions’ hit damage, by type.') : L('Daño de golpe de tu habilidad principal, por tipo.', 'Hit damage of your main skill, by type.'), sumT ? [h('div.gnum', big(m.DPS), h('small', m.dpsKind === 'hit' ? L(' por uso', ' per use') : L(' por segundo', ' per second'))), apilada(tp), dots.length ? h('p.mini', { style: 'margin-top:12px' }, L('Además, con el tiempo: ', 'Also, over time: '), dots.map(([k, v]) => `${L(...DOT[k])} ${big(v)}`).join(', ')) : null] : h('p', L('Tu habilidad principal no hace daño de golpe.', 'Your main skill deals no hit damage.')), 'doble'),
+      d.skills.length > 1 ? panel(L('Daño por habilidad', 'Damage by skill'), L('Las habilidades que cuentan en tu daño total.', 'The skills included in your total damage.'), barras(d.skills.filter(s => s.dps > 0).sort((a, b) => b.dps - a.dps).map(s => ({ l: N(s.name), v: s.dps })))) : null,
+      panel(L('Resistencias', 'Resistances'), L('La línea marca el máximo normal.', 'The line marks the normal cap.'), barras(res, { max: 100, ref: 75, refName: L('Máximo normal: 75 %', 'Normal cap: 75 %') })),
+      panel(L('El mayor golpe que aguantas', 'The biggest hit you survive'), L('Cuanto más corta la barra, más peligroso es ese daño para ti.', 'The shorter the bar, the more dangerous that damage is.'), barras(hits)),
+      panel(L('De qué está hecha tu defensa', 'What your defence is made of'), L('Puntos que deben quitarte antes de morir.', 'Points they must remove before you die.'), [h('div.gnum', big(pool.reduce((a, p) => a + p.v, 0)), h('small', L(' puntos', ' points'))), apilada(pool), defs.length ? h('div', { style: 'margin-top:16px' }, barras(defs, { max: 100 })) : null]),
+      panel(L('Tu daño según el enemigo', 'Your damage by enemy'), L('Los jefes resisten más.', 'Bosses resist more.'), barras(eD)), panel(L('Golpes que aguantas según el enemigo', 'Hits you survive by enemy'), L('De media, seguidos y sin curarte.', 'On average, in a row, without healing.'), barras(eH)),
+      sup.length ? panel(L('Lo que aporta cada gema de apoyo', 'What each support gem adds'), L('Daño que ganas por llevarla.', 'Damage you gain by using it.'), barras(sup)) : null,
+      part('dps').length ? panel(L('Piezas que más daño te dan', 'Gear that adds the most damage'), L('Comparado con llevar ese hueco vacío.', 'Compared with an empty slot.'), barras(part('dps'))) : null, part('ehp').length ? panel(L('Piezas que más aguante te dan', 'Gear that adds the most toughness'), L('Comparado con llevar ese hueco vacío.', 'Compared with an empty slot.'), barras(part('ehp'))) : null,
+      o ? panel(L('Frente a «', 'Against “') + S.otherName + L('»', '”'), L('El 100 % es la otra build.', '100 % is the other build.'), barras([['DPS', L('Daño', 'Damage')], ['TotalEHP', L('Aguante', 'Toughness')], ['Life', L('Vida', 'Life')], ['EnergyShield', L('Escudo de energía', 'Energy shield')], ['Mana', L('Maná', 'Mana')]].filter(([k]) => o.m[k] > 0).map(([k, l]) => ({ l, v: (m[k] || 0) / o.m[k], t: pct((m[k] || 0) / o.m[k], 0), tip: `${big(m[k])} / ${big(o.m[k])}` })), { ref: 1, refName: S.otherName + ': 100 %' })) : null),
+      h('details', { style: 'margin-top:20px' }, h('summary', L('Ver los datos en una tabla', 'See the data as a table')), h('div.panel', { style: 'margin-top:10px' }, h('table', [...tp.filter(t => t.v).map(t => [L('Daño ', 'Damage ') + t.n, big(t.v / sumT * d.hitDPS)]), ...res.map(r => [L('Resistencia ', 'Resistance ') + r.l, r.t]), ...hits.map(r => [L('Mayor golpe ', 'Biggest hit ') + r.l, big(r.v)]), ...eD.map(r => [L('Daño: ', 'Damage: ') + r.l, big(r.v)]), ...eH.map(r => [L('Golpes: ', 'Hits: ') + r.l, r.t]), ...sup.map(r => [r.l, r.t])].map(([a, c]) => h('tr', h('td', a), h('td.n', c)))))));
+  };
+  const load = () => { if (rev === S.rev) return; rev = S.rev; eng('charts').then(r => { d = r; if (S.view === 'graficos') draw(); }).catch(fail); };
+  rev = NaN; draw(); load(); return { update: () => { draw(); load(); } };
+}
