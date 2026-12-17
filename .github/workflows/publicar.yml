@@ -13,13 +13,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: v
         run: |
           V=$(tr -d ' \r\n' < VERSION); echo "v=$V" >> "$GITHUB_OUTPUT"
           if gh release view "v$V" >/dev/null 2>&1; then echo "hace_falta=no" >> "$GITHUB_OUTPUT"; echo "La $V ya está publicada."; else echo "hace_falta=si" >> "$GITHUB_OUTPUT"; fi
       - if: steps.v.outputs.hace_falta == 'si'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: false

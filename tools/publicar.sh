@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."; V=$(tr -d ' \r\n' < VERSION); R=${1:-}
 sed "s/@COMAS@/${V//./,},0/g; s/@V@/$V/g" recursos/happyexile.rc.in > recursos/happyexile.rc
-(cd recursos && x86_64-w64-mingw32-windres happyexile.rc -O coff -o ../icono_windows_amd64.syso)
+(cd recursos && x86_64-w64-mingw32-windres --preprocessor="gcc -E -xc-header -DRC_INVOKED" happyexile.rc -O coff -o ../icono_windows_amd64.syso)
 unzip -l motor.zip | grep -q "luajit.exe" || { echo "motor.zip no es el de Windows: ejecuta tools/compilar.sh"; exit 1; }
 D="dist/Happy Exile"; rm -rf dist; mkdir -p "$D/pesos"
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$V -X main.repo=$R" -o "$D/Happy Exile.exe" .
