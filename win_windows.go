@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,16 +40,73 @@ func wlen(p *uint16) int {
 	return n
 }
 
-// refreshIcon pide al Explorador que vuelva a leer el icono del programa, por si guardaba el de otra versión.
+// refreshIcon pide al Explorador que vuelva a leer el icono de este archivo, y solo de este.
 func refreshIcon() {
 	f, err := os.Executable()
 	if err != nil {
 		return
 	}
 	p, _ := syscall.UTF16PtrFromString(f)
-	sh := syscall.NewLazyDLL("shell32.dll").NewProc("SHChangeNotify")
-	sh.Call(0x2000, 0x1005, uintptr(unsafe.Pointer(p)), 0) // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH
-	sh.Call(0x08000000, 0x1000, 0, 0)                      // SHCNE_ASSOCCHANGED
+	syscall.NewLazyDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x2000, 0x0005, uintptr(unsafe.Pointer(p)), 0) // SHCNE_UPDATEITEM, SHCNF_PATHW
+}
+
+// focusWindow trae al frente la ventana que ya está abierta.
+func focusWindow() bool {
+	u := syscall.NewLazyDLL("user32.dll")
+	t, _ := syscall.UTF16PtrFromString("Happy Exile")
+	w, _, _ := u.NewProc("FindWindowW").Call(0, uintptr(unsafe.Pointer(t)))
+	if w == 0 {
+		return false
+	}
+	if m, _, _ := u.NewProc("IsIconic").Call(w); m != 0 {
+		u.NewProc("ShowWindow").Call(w, 9)
+	}
+	u.NewProc("SetForegroundWindow").Call(w)
+	return true
+}
+
+type jobLimits struct {
+	ProcessTime, JobTime          int64
+	Flags                         uint32
+	MinSet, MaxSet                uintptr
+	Active                        uint32
+	Affinity                      uintptr
+	Priority, Scheduling          uint32
+	Io                            [6]uint64
+	ProcMem, JobMem, PeakP, PeakJ uintptr
+}
+
+// limit pone tope de memoria y prioridad baja a un motor, y hace que se cierre si se cierra el programa.
+func limit(pid int, mem uintptr) {
+	k := syscall.NewLazyDLL("kernel32.dll")
+	j, _, _ := k.NewProc("CreateJobObjectW").Call(0, 0)
+	if j == 0 {
+		return
+	}
+	l := jobLimits{Flags: 0x2000 | 0x100 | 0x20, Priority: 0x4000, ProcMem: mem}
+	if r, _, e := k.NewProc("SetInformationJobObject").Call(j, 9, uintptr(unsafe.Pointer(&l)), unsafe.Sizeof(l)); r == 0 {
+		log.Print("límites: ", e)
+		return
+	}
+	h, _, _ := k.NewProc("OpenProcess").Call(0x0101, 0, uintptr(pid))
+	if h == 0 {
+		return
+	}
+	if r, _, e := k.NewProc("AssignProcessToJobObject").Call(j, h); r == 0 {
+		log.Print("límites: ", e)
+	}
+	k.NewProc("CloseHandle").Call(h)
+}
+
+// memory da la memoria total y la libre del PC, en MB.
+func memory() (int, int) {
+	var m struct {
+		Len, Load                                     uint32
+		Total, Avail, TPage, APage, TVirt, AVirt, Ext uint64
+	}
+	m.Len = uint32(unsafe.Sizeof(m))
+	syscall.NewLazyDLL("kernel32.dll").NewProc("GlobalMemoryStatusEx").Call(uintptr(unsafe.Pointer(&m)))
+	return int(m.Total >> 20), int(m.Avail >> 20)
 }
 func openURL(u string) {
 	c := exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
@@ -57,7 +115,7 @@ func openURL(u string) {
 }
 
 // openWindow abre Happy Exile como una ventana propia con Edge o Chrome o, si no están, en el navegador.
-func openWindow(u string) {
+func openWindow(u string, gpu bool) {
 	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LOCALAPPDATA")} {
 		for _, p := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`, `BraveSoftware\Brave-Browser\Application\brave.exe`} {
 			f := filepath.Join(base, p)
@@ -67,7 +125,11 @@ func openWindow(u string) {
 			if _, err := os.Stat(f); err != nil {
 				continue
 			}
-			c := exec.Command(f, "--app="+u, "--user-data-dir="+filepath.Join(home, "ventana"), "--no-first-run", "--no-default-browser-check", "--window-size=1440,920", "--disable-sync")
+			a := []string{"--app=" + u, "--user-data-dir=" + filepath.Join(home, "ventana"), "--no-first-run", "--no-default-browser-check", "--window-size=1440,920", "--disable-sync", "--disable-extensions", "--disable-background-networking", "--disable-component-update"}
+			if !gpu {
+				a = append(a, "--disable-gpu")
+			}
+			c := exec.Command(f, a...)
 			if c.Start() == nil {
 				return
 			}

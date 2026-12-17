@@ -865,6 +865,7 @@ H.ping = function() return { ok = true } end
 newBuild(); pcall(frame)
 io.stderr:write("LISTO\n")
 out:write('{"ready":true}\n'); out:flush()
+local hechos = 0
 for line in io.stdin:lines() do
 	local q = json.decode(line)
 	local ok, res
@@ -876,4 +877,7 @@ for line in io.stdin:lines() do
 		s = ok2 and enc or json.encode({ ok = false, e = tostring(enc) })
 	else s = json.encode({ ok = false, e = tostring(res) }) end
 	out:write((s:gsub("[\r\n]", " ")), "\n"); out:flush()
+	-- la limpieza va después de contestar, para que no se note
+	hechos = hechos + 1
+	if hechos % 30 == 0 or q and (q.cmd == "load" or q.cmd == "guide") then s, res = nil, nil; collectgarbage("collect") end
 end

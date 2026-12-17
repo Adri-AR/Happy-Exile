@@ -1,5 +1,12 @@
 # Novedades
 
+## 1.6.1
+
+- Abrir el programa varias veces ya no abre varias ventanas: trae al frente la que tienes.
+- El motor usa bastante menos memoria, con un tope, y cede el paso a los demás programas.
+- Si el programa o el PC se cerró de golpe, la siguiente vez se abre sin usar la tarjeta gráfica. También se puede elegir en Ajustes.
+- Ya no se pide a Windows que refresque todos los iconos al arrancar.
+
 ## 1.6.0
 
 - Happy Exile avisa cuando hay una versión nueva y se actualiza solo con un botón. Tus builds y objetos se conservan.

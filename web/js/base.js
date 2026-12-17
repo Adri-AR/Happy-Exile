@@ -22,7 +22,7 @@ export function fill(e, ...kids) { e.textContent = ''; const add = k => { if (k 
 export const TEMAS = [['noche', 'Noche', 'Night'], ['brasa', 'Brasa', 'Ember'], ['caos', 'Caos', 'Chaos'], ['pergamino', 'Pergamino', 'Parchment']];
 export function tema(k) { if (!TEMAS.some(t => t[0] === k)) k = 'noche'; document.documentElement.dataset.tema = k; try { localStorage.setItem('tema', k); } catch { } dispatchEvent(new Event('tema')); }
 try { const k = localStorage.getItem('tema'); if (k) document.documentElement.dataset.tema = k; } catch { }
-export const cfg = { lang: 'es', game: 'en', mode: 'simple', league: '', cur: 'auto', contact: '', tema: 'noche', avisa: 'si' };
+export const cfg = { lang: 'es', game: 'en', mode: 'simple', league: '', cur: 'auto', contact: '', tema: 'noche', avisa: 'si', grafica: 'si' };
 export const L = (es, en) => cfg.lang === 'es' ? es : en;
 export const S = { b: null, name: '', saved: null, prev: null, other: null, otherName: '', prices: null, view: 'resumen', busy: 0, manual: {} };
 export const D = {};   // datos estáticos

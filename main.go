@@ -55,7 +55,11 @@ type engine struct {
 
 var engines = map[string]*engine{}
 var engMu sync.Mutex
-var windows atomic.Int32 // ventanas conectadas
+var windows atomic.Int32  // ventanas conectadas
+var lastSeen atomic.Int64 // última vez que hubo una ventana o alguien pidió abrirla
+var opening atomic.Bool   // se está abriendo la primera ventana
+var abrupt bool           // la sesión anterior no se cerró bien
+var useGPU = true
 
 func getEngine(slot string) *engine {
 	engMu.Lock()
@@ -94,6 +98,8 @@ func (e *engine) start() error {
 		e.cmd = nil
 		return err
 	}
+	limit(e.cmd.Process.Pid, 1600<<20)
+	log.Print("motor en marcha")
 	for {
 		l, err := e.out.ReadString('\n')
 		if err != nil {
@@ -750,7 +756,7 @@ func routes() http.Handler {
 			b, _ := json.MarshalIndent(s, "", "  ")
 			os.WriteFile(filepath.Join(home, "ajustes.json"), b, 0o644)
 		}
-		reply(w, M{"s": s, "version": version, "home": home})
+		reply(w, M{"s": s, "version": version, "home": home, "brusco": abrupt, "grafica": useGPU})
 	})
 	// guías en el formato oficial del juego (.build)
 	api("guias", func(w http.ResponseWriter, p map[string]string) { reply(w, listGuides()) })
@@ -817,6 +823,12 @@ func routes() http.Handler {
 		<-r.Context().Done()
 	})
 	updateRoutes(api)
+	api("otra", func(w http.ResponseWriter, p map[string]string) {
+		if windows.Load() == 0 {
+			showWindow()
+		}
+		reply(w, windows.Load())
+	})
 	api("hello", func(w http.ResponseWriter, p map[string]string) { reply(w, "happyexile") })
 	// pesos de crafteo: archivo aparte para poder actualizarlo
 	mux.HandleFunc("GET /datos/pesos.json", func(w http.ResponseWriter, r *http.Request) {
@@ -872,11 +884,11 @@ func main() {
 	// primero el puerto: si ya hay uno abierto, no se tocan sus archivos
 	l, err := listen(updated)
 	if err != nil {
-		// ya hay un Happy Exile abierto: se abre otra ventana
-		q, _ := http.NewRequest("POST", u+"api/hello", strings.NewReader("{}"))
+		// ya hay un Happy Exile: se trae su ventana al frente en vez de abrir otra
+		q, _ := http.NewRequest("POST", u+"api/otra", strings.NewReader("{}"))
 		q.Header.Set("X-Happy", "1")
-		if r, e := http.DefaultClient.Do(q); e == nil && r.StatusCode == 200 {
-			openWindow(u)
+		if r, e := (&http.Client{Timeout: 90 * time.Second}).Do(q); e == nil && r.StatusCode == 200 {
+			focusWindow()
 			return
 		}
 		alert("Happy Exile no puede abrirse porque otro programa usa su puerto (" + addr + ").")
@@ -886,9 +898,22 @@ func main() {
 		alert("Happy Exile no ha podido preparar sus archivos: " + err.Error())
 		os.Exit(1)
 	}
-	if lf, err := os.Create(filepath.Join(home, "happyexile.log")); err == nil {
+	lp := filepath.Join(home, "happyexile.log")
+	if s, err := os.Stat(lp); err == nil && s.Size() > 256<<10 {
+		os.Rename(lp, filepath.Join(home, "happyexile.anterior.log"))
+	}
+	if lf, err := os.OpenFile(lp, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 		log.SetOutput(lf)
 	}
+	// si la marca sigue ahí, el programa o el PC se cerró de golpe: esta vez se abre sin la tarjeta gráfica
+	mark := markFile()
+	if _, err := os.Stat(mark); err == nil {
+		abrupt = true
+	}
+	os.WriteFile(mark, nil, 0o644)
+	useGPU = !abrupt && loadSettings()["grafica"] != "no"
+	tot, free := memory()
+	log.Printf("inicio %s, memoria %d MB (%d libres), cierre anterior correcto: %v, gráfica: %v", version, tot, free, !abrupt, useGPU)
 	go func() {
 		// esta versión arranca bien: ya no hace falta la anterior
 		time.Sleep(5 * time.Second)
@@ -896,7 +921,10 @@ func main() {
 			os.Remove(f + viejo)
 		}
 	}()
-	go refreshIcon()
+	if vf := filepath.Join(home, ".icono"); !sameFile(vf, version) {
+		os.WriteFile(vf, []byte(version), 0o644)
+		go refreshIcon()
+	}
 	go func() { getEngine("a").call("ping", nil) }()
 	srv := &http.Server{Handler: routes(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(l)
@@ -910,17 +938,36 @@ func main() {
 		}
 	}
 	if !updated || windows.Load() == 0 {
-		openWindow(u)
+		showWindow()
 	}
 	// sigue abierto mientras alguna ventana esté conectada; da un margen para arrancar y recargar
-	last := time.Now().Add(60 * time.Second)
-	for time.Since(last) < 10*time.Second {
+	lastSeen.Store(time.Now().Add(60 * time.Second).Unix())
+	for time.Now().Unix()-lastSeen.Load() < 10 {
 		if windows.Load() > 0 {
-			last = time.Now()
+			opening.Store(false)
+			lastSeen.Store(time.Now().Unix())
 		}
 		time.Sleep(time.Second)
 	}
 	for _, e := range engines {
 		e.stop()
 	}
+	os.Remove(mark)
+	log.Print("cierre correcto")
+}
+
+func markFile() string { return filepath.Join(home, ".abierto") }
+func sameFile(f, want string) bool {
+	b, err := os.ReadFile(f)
+	return err == nil && string(b) == want
+}
+
+// showWindow abre la ventana una sola vez, aunque se pulse el icono varias veces seguidas.
+func showWindow() {
+	if !opening.CompareAndSwap(false, true) {
+		return
+	}
+	lastSeen.Store(time.Now().Add(30 * time.Second).Unix())
+	openWindow("http://"+addr+"/", useGPU)
+	time.AfterFunc(25*time.Second, func() { opening.Store(false) })
 }

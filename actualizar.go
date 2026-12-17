@@ -226,6 +226,7 @@ func relaunch() {
 	for _, e := range engines {
 		e.stop()
 	}
+	os.Remove(markFile())
 	c := exec.Command(exe, reinicio)
 	c.Dir = filepath.Dir(exe)
 	if err := c.Start(); err != nil {
