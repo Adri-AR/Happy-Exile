@@ -536,7 +536,7 @@ function H.suggestSupports(p)
 	local ok, b = pcall(eval)
 	local have, res = {}, arr {}
 	for _, x in ipairs(g.gemList) do have[x.nameSpec] = true end
-	if ok and b > 0 then
+	do
 		for id, gem in pairs(data.gems) do
 			local e = gem.grantedEffect
 			if e and e.support and not have[gem.name] and not gem.uniqueTriggered and (gem.Tier or 1) > 0 and not (gem.isLineage and not p.lineage) and calcLib.canGrantedEffectSupportActiveSkill(e, skill) then
@@ -545,19 +545,20 @@ function H.suggestSupports(p)
 				local prev = g.gemList[idx]
 				g.gemList[idx] = inst
 				st:ProcessSocketGroup(g)
-				local ok2, d = pcall(eval)
+				local ok2, d = false, 0
+				if ok and b > 0 then ok2, d = pcall(eval) end
 				g.gemList[idx] = prev
-				if ok2 and d > b * 1.001 then t_insert(res, { id = id, name = gem.name, gain = d / b - 1, color = e.color, tags = gem.tagString, desc = e.description and strip(e.description) }) end
+				if p.all or (ok2 and d > b * 1.001) then t_insert(res, { id = id, name = gem.name, gain = ok2 and d / b - 1 or nil, color = e.color, tags = gem.tagString, desc = e.description and strip(e.description) }) end
 			end
 		end
 	end
 	st:ProcessSocketGroup(g)
 	build.mainSocketGroup = oldMain
 	wipeGlobalCache(); frame()
-	table.sort(res, function(a, c) return a.gain > c.gain end)
+	table.sort(res, function(a, c) if (a.gain or -9) ~= (c.gain or -9) then return (a.gain or -9) > (c.gain or -9) end return a.name < c.name end)
 	local r = arr {}
-	for i = 1, math.min(p.limit or 15, #res) do r[i] = res[i] end
-	return { list = r }
+	for i = 1, math.min(p.all and 400 or p.limit or 15, #res) do r[i] = res[i] end
+	return { list = r, noDamage = not (ok and b > 0) }
 end
 
 -- configuración

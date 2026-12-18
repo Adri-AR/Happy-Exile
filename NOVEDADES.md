@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.7.1
+
+- «Mejores apoyos» ahora enseña todas las gemas de apoyo compatibles, aunque no suban el daño: ves cuánto sube o baja cada una y puedes probar lo que quieras. Hay una casilla para ver solo las que suben el daño.
+
 ## 1.7.0
 
 - Gemas meta (Cast on Critical, Invocaciones…): ahora puedes meter habilidades dentro, solo las que acepta cada gema, y el daño que se calcula es el de la habilidad que lanza. Se ve cada cuánto salta.

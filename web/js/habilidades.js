@@ -13,13 +13,13 @@ export function habilidades(root, arg) {
   const addMain = () => { const { close } = dialog(L('Añadir habilidad', 'Add skill'), buscaGema(g => !g.support, g => { close(); act('skill', { action: 'addGroup', gem: g.id }); })); };
   async function mejores(i) {
     const list = h('div', h('p.tenue', L('Probando cada gema de apoyo compatible…', 'Trying every compatible support gem…'))), g = S.b.skills[i];
-    let lin = false;
+    let lin = false, todas = true;
     const { close } = dialog(L('Mejores apoyos para ', 'Best supports for ') + N(g.skills[0] || g.display), h('div', h('p', L('Cada gema se ha probado en tu build. El porcentaje es el daño que ganas. Las que exigen una condición, como un enemigo congelado, solo cuentan si la has marcado en «Situación de combate».', 'Each gem was tried on your build. The percentage is the damage you gain. Gems that need a condition, such as a frozen enemy, only count if you set it in “Combat situation”.')),
-      h('label.fila.mini', h('input', { type: 'checkbox', onchange: e => { lin = e.target.checked; load(); } }), L('Incluir gemas de linaje (raras y caras)', 'Include lineage gems (rare and expensive)')), list), { big: true });
+      h('div.fila.mini', { style: 'flex-wrap:wrap;gap:6px 18px' }, h('label.fila', h('input', { type: 'checkbox', checked: true, onchange: e => { todas = e.target.checked; load(); } }), L('Mostrar todas las compatibles, aunque no suban el daño', 'Show every compatible gem, even if it does not raise damage')), h('label.fila', h('input', { type: 'checkbox', onchange: e => { lin = e.target.checked; load(); } }), L('Incluir gemas de linaje (raras y caras)', 'Include lineage gems (rare and expensive)'))), list), { big: true });
     const load = async () => {
       try {
-        const r = await eng('suggestSupports', { group: i + 1, lineage: lin });
-        fill(list, r.list.length ? h('div.lista', r.list.map(x => h('button', { onclick: async () => { close(); await act('skill', { action: 'addGem', group: i + 1, gem: x.id }); } }, gema(x, 34), h('span', N(x.name), h('small', x.desc || x.tags)), h('b.sube', '+' + pct(x.gain))))) : h('p.tenue', L('Ninguna sube el daño con lo que tienes ahora. Comprueba que el grupo tiene una habilidad que haga daño.', 'None raise damage with your current setup. Check that this group has a damaging skill.')));
+        const r = await eng('suggestSupports', { group: i + 1, lineage: lin, all: todas });
+        fill(list, r.list.length ? h('div', h('div.lista', r.list.map(x => h('button', { onclick: async () => { close(); await act('skill', { action: 'addGem', group: i + 1, gem: x.id }); } }, gema(x, 34), h('span', N(x.name), h('small', x.desc || x.tags)), x.gain == null ? h('small.tenue', '–') : h('b', { class: x.gain > .0005 ? 'sube' : x.gain < -.0005 ? 'baja' : 'tenue' }, (x.gain > 0.0005 ? '+' : '') + pct(x.gain))))), r.noDamage ? h('p.tenue', { style: 'margin-top:10px' }, L('Esta habilidad no hace daño ahora mismo, así que no se puede medir lo que sube cada gema. Aun así puedes añadir cualquiera.', 'This skill does no damage right now, so each gem’s gain cannot be measured. You can still add any of them.')) : null) : h('p.tenue', L('Ninguna sube el daño con lo que tienes ahora. Comprueba que el grupo tiene una habilidad que haga daño.', 'None raise damage with your current setup. Check that this group has a damaging skill.')));
       } catch (e) { fail(e); }
     }; load();
   }
