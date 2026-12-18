@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.10.2
+
+- El crafteo ya no se queda «Calculando…» cuando pides muchos modificadores a la vez: con seis modificadores pasa de más de un minuto a unos 10 segundos, y con cuatro o cinco es casi instantáneo.
+
 ## 1.10.1
 
 - El apartado de sugerencias ahora es una línea discreta en el pie de la portada.

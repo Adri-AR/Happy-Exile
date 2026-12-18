@@ -390,20 +390,44 @@ export function makeSolver(ctx, targets, opts) {
     if (!restart) { solve(0, 1e-6, 6000); return { V, pol, R: 0 }; }
     // Iteración de políticas. Con la política fija, K = coste hasta acabar o abandonar y U = probabilidad
     // de acabar; el valor de «empezar de nuevo» es K/U y V = K + (1-U)·R.
-    const K = new Float64Array(N), U = Float64Array.from(DONE);
+    const K = new Float64Array(N), U = Float64Array.from(DONE), ORD_POS = new Int32Array(N); for (let q = 0; q < N; q++) ORD_POS[ORD[q]] = q;
     let R = Infinity;
+    // Evaluación de la política: se separan los estados en componentes fuertemente conexas (Tarjan) y se
+    // resuelven de las hojas hacia la raíz; solo los ciclos de verdad necesitan iterar.
+    const idxT = new Int32Array(N), lowT = new Int32Array(N), onS = new Uint8Array(N), stk = new Int32Array(N), cs = new Int32Array(N), ep = new Int32Array(N);
+    const edgeRange = i => { if (DONE[i] || pol[i] < 0) return [0, 0]; const a = sA[i] + pol[i]; return [AO[a], AO[a + 1]]; };
+    const relax = i => {
+      let k = 0, r = 0;
+      if (pol[i] < 0) k = bcost;
+      else { const a = sA[i] + pol[i]; k = AC[a]; for (let j = AO[a], f = AO[a + 1]; j < f; j++) { k += OP[j] * K[OT[j]]; r += OP[j] * U[OT[j]]; } }
+      const e = Math.abs(k - K[i]) / (k + 1e-9) + Math.abs(r - U[i]) / (r + 1e-12);
+      K[i] = k; U[i] = r; return e;
+    };
     const evaluate = tol => {
-      for (let it = 0; it < 4000; it++) {
-        let d = 0;
-        for (let z = 0; z < 2; z++) for (let q = 0; q < N; q++) {
-          const i = ORD[z ? N - 1 - q : q]; if (DONE[i]) continue;
-          let k = 0, r = 0;
-          if (pol[i] < 0) k = bcost;
-          else { const a = sA[i] + pol[i]; k = AC[a]; for (let j = AO[a], f = AO[a + 1]; j < f; j++) { k += OP[j] * K[OT[j]]; r += OP[j] * U[OT[j]]; } }
-          const e = Math.abs(k - K[i]) / (k + 1e-9) + Math.abs(r - U[i]) / (r + 1e-12); if (e > d) d = e;
-          K[i] = k; U[i] = r;
+      idxT.fill(0); onS.fill(0); let counter = 1, sp = 0;
+      for (let root = 0; root < N; root++) {
+        if (idxT[root] || DONE[root]) continue;
+        let cp = 0; cs[cp++] = root; idxT[root] = lowT[root] = counter++; stk[sp++] = root; onS[root] = 1; ep[root] = edgeRange(root)[0];
+        while (cp) {
+          const v = cs[cp - 1], [, end] = edgeRange(v);
+          if (ep[v] < end) {
+            const w = OT[ep[v]++];
+            if (DONE[w]) continue;
+            if (!idxT[w]) { idxT[w] = lowT[w] = counter++; stk[sp++] = w; onS[w] = 1; ep[w] = edgeRange(w)[0]; cs[cp++] = w; }
+            else if (onS[w] && idxT[w] < lowT[v]) lowT[v] = idxT[w];
+          } else {
+            cp--;
+            if (cp && lowT[v] < lowT[cs[cp - 1]]) lowT[cs[cp - 1]] = lowT[v];
+            if (lowT[v] === idxT[v]) {
+              const comp = []; let w; do { w = stk[--sp]; onS[w] = 0; comp.push(w); } while (w !== v);
+              if (comp.length === 1) relax(v);
+              else {
+                comp.sort((x, y) => ORD_POS[x] - ORD_POS[y]);
+                for (let it = 0; it < 4000; it++) { let d = 0; for (let z = 0; z < 2; z++) for (let q = 0; q < comp.length; q++) { const e = relax(comp[z ? comp.length - 1 - q : q]); if (e > d) d = e; } if (d < tol) break; }
+              }
+            }
+          }
         }
-        if (d < tol) break;
       }
       R = U[iFresh] > 1e-200 ? K[iFresh] / U[iFresh] : Infinity;
       for (let i = 0; i < N; i++) V[i] = DONE[i] ? 0 : K[i] + (1 - U[i]) * R;
