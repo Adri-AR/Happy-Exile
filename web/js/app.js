@@ -30,12 +30,16 @@ export function refresh() {
   if (!S.b && S.view !== 'crafteo') return inicio();
   if (!$('.marco')) shell();
   drawBar(); drawPulse();
-  fill(navEl, ...Object.entries(VIEWS).map(([k, v]) => h('button', { class: S.view === k ? 'act' : '', disabled: !S.b && k !== 'crafteo', onclick: () => go(k) }, ic(k, 21), L(v[0], v[1]))), h('div.fin', L('Producto no afiliado a Grinding Gear Games ni respaldado por ella.', "This product isn't affiliated with or endorsed by Grinding Gear Games in any way.")));
+  const actual = VIEWS[S.view] || VIEWS.resumen;
+  navEl.classList.remove('abierto');
+  fill(navEl, h('button.navtoggle.solomovil', { 'aria-expanded': 'false', onclick: e => { e.stopPropagation(); const a = navEl.classList.toggle('abierto'); e.currentTarget.setAttribute('aria-expanded', String(a)); } }, ic(S.view in VIEWS ? S.view : 'resumen', 21), h('span', L(actual[0], actual[1])), h('span.flecha', '▾')),
+    h('div.navlista', ...Object.entries(VIEWS).map(([k, v]) => h('button', { class: S.view === k ? 'act' : '', disabled: !S.b && k !== 'crafteo', onclick: () => go(k) }, ic(k, 21), L(v[0], v[1])))), h('div.fin', L('Producto no afiliado a Grinding Gear Games ni respaldado por ella.', "This product isn't affiliated with or endorsed by Grinding Gear Games in any way.")));
   if (!view || view.key !== S.view || !view.update) {
     const key = S.view; holder.className = 'vista'; fill(holder);
     view = { key, ...(VIEWS[key][2](holder, S.arg) || {}) }; S.arg = null;
   } else view.update();
 }
+addEventListener('click', e => { if (navEl?.classList.contains('abierto') && !navEl.contains(e.target)) { navEl.classList.remove('abierto'); navEl.querySelector('.navtoggle')?.setAttribute('aria-expanded', 'false'); } });
 function shell() {
   bar = h('header.barra'); navEl = h('nav', { 'aria-label': L('Secciones', 'Sections') }); holder = h('section.vista'); pulse = h('footer.pulso');
   fill($('#app'), h('div.marco', bar, navEl, h('main', holder, pulse)));
@@ -44,11 +48,24 @@ function drawBar() {
   const b = S.b;
   const mode = h('div.seg', ['simple', 'adv'].map(m => h('button', { class: cfg.mode === m ? 'on' : '', 'aria-pressed': cfg.mode === m, onclick: () => { cfg.mode = m; saveCfg(); view = null; refresh(); } }, m === 'simple' ? L('Sencillo', 'Simple') : L('Avanzado', 'Advanced'))));
   fill(bar, h('button.logo', { onclick: () => inicio(), title: L('Volver al inicio', 'Back to start') }, h('img', { src: 'img/logo-mini.png', alt: '' }), 'Happy Exile'),
-    ...(b ? [h('span.nom', { title: S.name }, S.name || L('Build sin guardar', 'Unsaved build')),
-      h('button.li', { onclick: personaje }, `${b.asc || className(b.class)} ${L('nivel', 'level')} ${b.level}`),
-      h('button', { disabled: !b.canUndo, onclick: () => act('undo'), title: 'Ctrl+Z' }, L('Deshacer', 'Undo')), h('button', { disabled: !b.canRedo, onclick: () => act('redo'), title: 'Ctrl+Y' }, L('Rehacer', 'Redo'))] : []),
-    h('span.esp'), mode,
-    ...(b ? [h('button', { onclick: compartir }, L('Compartir', 'Share')), h('button.pri', { onclick: () => guardar() }, L('Guardar', 'Save'))] : []), h('button', { onclick: ajustes }, L('Ajustes', 'Settings')));
+    ...(b ? [h('span.nom.solopc', { title: S.name }, S.name || L('Build sin guardar', 'Unsaved build')),
+      h('button.li.clase', { onclick: personaje }, `${b.asc || className(b.class)} ${L('nivel', 'level')} ${b.level}`),
+      h('button.solopc', { disabled: !b.canUndo, onclick: () => act('undo'), title: 'Ctrl+Z' }, L('Deshacer', 'Undo')), h('button.solopc', { disabled: !b.canRedo, onclick: () => act('redo'), title: 'Ctrl+Y' }, L('Rehacer', 'Redo'))] : []),
+    h('span.esp'), h('div.solopc', mode),
+    ...(b ? [h('button.solopc', { onclick: compartir }, L('Compartir', 'Share')), h('button.solomovil.icono', { disabled: !b.canUndo, onclick: () => act('undo'), 'aria-label': L('Deshacer', 'Undo') }, ic('deshacer', 20)), h('button.pri', { onclick: () => guardar() }, L('Guardar', 'Save'))] : []), h('button.solopc', { onclick: ajustes }, L('Ajustes', 'Settings')),
+    h('button.solomovil.icono', { onclick: menuMovil, 'aria-label': L('Más opciones', 'More options') }, ic('menu', 22)));
+}
+/** En el móvil, lo que no cabe arriba va en este menú. */
+function menuMovil() {
+  const b = S.b;
+  const mode = h('div.seg', ['simple', 'adv'].map(m => h('button', { class: cfg.mode === m ? 'on' : '', 'aria-pressed': cfg.mode === m, onclick: () => { cfg.mode = m; saveCfg(); view = null; close(); refresh(); } }, m === 'simple' ? L('Sencillo', 'Simple') : L('Avanzado', 'Advanced'))));
+  const { close } = dialog(b ? (S.name || L('Build sin guardar', 'Unsaved build')) : 'Happy Exile', h('div.col.menumovil',
+    b ? h('div.fila', h('button', { disabled: !b.canUndo, onclick: () => { close(); act('undo'); } }, L('Deshacer', 'Undo')), h('button', { disabled: !b.canRedo, onclick: () => { close(); act('redo'); } }, L('Rehacer', 'Redo'))) : null,
+    h('div', h('p.mini.tenue', L('Modo', 'Mode')), mode),
+    b ? h('button', { onclick: () => { close(); compartir(); } }, L('Compartir', 'Share')) : null,
+    h('button', { onclick: () => { close(); ajustes(); } }, L('Ajustes', 'Settings')),
+    h('button', { onclick: () => { close(); inicio(); } }, L('Volver al inicio', 'Back to start')),
+    h('p.mini.tenue', L('Producto no afiliado a Grinding Gear Games ni respaldado por ella.', "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."))));
 }
 function drawPulse() {
   pulse.hidden = !S.b; if (!S.b) { pulse.style.display = 'none'; return; } pulse.style.display = '';

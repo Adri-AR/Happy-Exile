@@ -30,13 +30,13 @@ export function arbol(root) {
   const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(G.V.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
   const count = h('div.tenue.mini');
   let match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
-  fill(root, cv, h('div.sobre.izq', info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
+  fill(root, cv, h('div.sobre.izq', info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy')), h('button.solomovil', { onclick: e => { const o = root.classList.toggle('sinpanel'); e.currentTarget.textContent = o ? L('Ver panel', 'Show panel') : L('Ocultar panel', 'Hide panel'); } }, L('Ocultar panel', 'Hide panel'))), globo);
   const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
   let G = colocar(T, S.b.asc), Gasc = S.b.asc;
   const nodo = i => G.M.get(i);
   const size = () => { const r = root.getBoundingClientRect(), k = devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; paint(); };
   const bounds = ns => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const n of ns) { a = Math.min(a, n.x); b = Math.min(b, n.y); c = Math.max(c, n.x); d = Math.max(d, n.y); } return [a, b, c, d]; };
-  const fit = (ns, pad = 900) => { if (!ns.length) return; const [a, b, c, d] = bounds(ns), r = root.getBoundingClientRect(), w = Math.max(300, r.width - 340); const z = Math.min(w / (c - a + pad * 2), r.height / (d - b + pad * 2), .35); cam = { x: (a + c) / 2 - 170 / z, y: (b + d) / 2, z }; paint(); };
+  const fit = (ns, pad = 900) => { if (!ns.length) return; const [a, b, c, d] = bounds(ns), r = root.getBoundingClientRect(), movil = r.width < 760, panel = movil && !root.classList.contains('sinpanel'), w = movil ? r.width : Math.max(300, r.width - 340), alto = panel ? r.height * .52 : r.height; const z = Math.min(w / (c - a + pad * 2), alto / (d - b + pad * 2), .35); cam = { x: (a + c) / 2 - (movil ? 0 : 170 / z), y: (b + d) / 2 + (panel ? r.height * .22 / z : 0), z }; paint(); };
   const center = () => { const ns = [...alloc].map(nodo).filter(n => n && !n.a); const st = nodo(T.classes.find(c => c.id === S.b.classId)?.start); fit(ns.length > 3 ? ns : [st], ns.length > 3 ? 900 : 2600); };
   const centerAsc = () => { const ns = G.V.filter(n => n.dentro); if (!ns.length) { fit([{ x: -HUECO, y: -HUECO }, { x: HUECO, y: HUECO }], 200); return toast(L('Elige antes una ascendencia en el panel de la izquierda.', 'Pick an ascendancy first in the left panel.')); } fit(ns, 260); };
   const zoom = (f, px, py) => { const r = cv.getBoundingClientRect(); px ??= r.width / 2; py ??= r.height / 2; const wx = cam.x + (px - r.width / 2) / cam.z, wy = cam.y + (py - r.height / 2) / cam.z; cam.z = Math.max(.012, Math.min(1.2, cam.z * f)); cam.x = wx - (px - r.width / 2) / cam.z; cam.y = wy - (py - r.height / 2) / cam.z; paint(); };
@@ -83,24 +83,43 @@ export function arbol(root) {
   }
   const at = e => { const r = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z; let b = null, bd = 1e9; for (const n of G.V) { if (!R[n.t] || !vis(n)) continue; const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(R[n.t] * 1.1, 7 / cam.z); if (d < lim && d < bd) { bd = d; b = n; } } return b; };
   let seq = 0, tm;
-  const tip = (n, e) => {
+  const tip = (n, e, tactil) => {
     if (!n) { globo.hidden = true; return; }
     const o = over[n.i], sd = o?.sd?.length ? o.sd : n.s;
     const body = h('div.tenue', L('Calculando…', 'Calculating…'));
-    fill(globo, h('h3', o?.n || n.n, n.t === 'Keystone' && h('span.mini.ojo', L(' clave', ' keystone'))), sd.map(s => h('p', M(s))), n.o && !o ? h('p.tenue', L('Al pulsar eliges una opción.', 'Click to choose an option.')) : null, h('hr', { style: 'border:0;border-top:1px solid var(--linea)' }), body);
+    fill(globo, h('h3', o?.n || n.n, n.t === 'Keystone' && h('span.mini.ojo', L(' clave', ' keystone'))), sd.map(s => h('p', M(s))), n.o && !o ? h('p.tenue', L('Al pulsar eliges una opción.', 'Click to choose an option.')) : null, tactil ? h('p.ojo.mini', alloc.has(n.i) ? L('Toca otra vez para quitarlo.', 'Tap again to remove it.') : L('Toca otra vez para cogerlo.', 'Tap again to take it.')) : null, h('hr', { style: 'border:0;border-top:1px solid var(--linea)' }), body);
     globo.hidden = false; place(e); const my = ++seq; clearTimeout(tm);
     tm = setTimeout(async () => { try { const r = await eng('nodeInfo', { id: n.i, delta: true }); if (my !== seq) return; path = new Set(r.path); deps = new Set(r.deps); paint();
       body.className = ''; fill(body, ...(r.alloc ? [h('p.baja', L(`Quitarlo libera ${r.deps.length} ${r.deps.length === 1 ? 'punto' : 'puntos'}`, `Removing it frees ${r.deps.length} ${r.deps.length === 1 ? 'point' : 'points'}`))] : r.path.length ? [h('p.ojo', L(`Cuesta ${r.path.length} ${r.path.length === 1 ? 'punto' : 'puntos'}`, `Costs ${r.path.length} ${r.path.length === 1 ? 'point' : 'points'}`))] : [h('p.tenue', granted.has(n.i) ? L('Lo da un objeto.', 'Granted by an item.') : L('No se puede llegar desde aquí.', 'Cannot be reached from here.'))]), r.after ? deltas(r.before, r.after, 8) : ''); place(e); } catch { } }, 70);
   };
-  const place = e => { const g = globo.getBoundingClientRect(); globo.style.left = Math.min(e.clientX + 18, innerWidth - g.width - 12) + 'px'; globo.style.top = Math.max(8, Math.min(e.clientY + 18, innerHeight - g.height - 12)) + 'px'; };
-  let drag = null;
-  cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, m: false }; cv.setPointerCapture(e.pointerId); };
+  const place = e => { const g = globo.getBoundingClientRect(); globo.style.left = Math.max(8, Math.min(e.clientX + 18, innerWidth - g.width - 12)) + 'px'; globo.style.top = Math.max(8, Math.min(e.clientY + 18, innerHeight - g.height - 12)) + 'px'; };
+  let drag = null, toque = null;
+  const dedos = new Map(); let pinza = null;
+  cv.onpointerdown = e => {
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+    if (dedos.size === 2) { const [a, b] = [...dedos.values()]; pinza = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; drag = null; globo.hidden = true; return; }
+    drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, m: false };
+  };
   cv.onpointermove = e => {
-    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.m || Math.hypot(dx, dy) > 5) { drag.m = true; cv.classList.add('ag'); cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; globo.hidden = true; paint(); } return; }
+    if (dedos.has(e.pointerId)) dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinza && dedos.size === 2) { const [a, b] = [...dedos.values()], r = cv.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y); zoom(pinza.z * d / pinza.d / cam.z, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); return; }
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.m || Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 10 : 5)) { drag.m = true; cv.classList.add('ag'); cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; globo.hidden = true; paint(); } return; }
+    if (e.pointerType === 'touch') return;
     const n = at(e); if (n !== hot) { hot = n; seq++; path = new Set(); deps = new Set(); cv.classList.toggle('nodo', !!n); paint(); tip(n, e); } else if (n) place(e);
   };
-  cv.onpointerup = e => { const d = drag; drag = null; cv.classList.remove('ag'); if (d && !d.m) { const n = at(e); if (n) click(n); } };
-  cv.onpointerleave = () => { hot = null; seq++; globo.hidden = true; path = new Set(); deps = new Set(); paint(); };
+  cv.onpointerup = e => {
+    dedos.delete(e.pointerId); if (pinza) { if (dedos.size < 2) pinza = null; drag = null; return; }
+    const d = drag; drag = null; cv.classList.remove('ag'); if (!d || d.m) return;
+    const n = at(e);
+    if (e.pointerType === 'touch') {
+      // en pantallas táctiles: el primer toque enseña qué hace; el segundo, sobre el mismo, lo coge o lo quita
+      if (n && toque === n) { toque = null; hot = null; click(n); return; }
+      toque = n; hot = n; seq++; path = new Set(); deps = new Set(); paint(); tip(n, e, true); return;
+    }
+    if (n) click(n);
+  };
+  cv.onpointercancel = e => { dedos.delete(e.pointerId); pinza = null; drag = null; };
+  cv.onpointerleave = e => { if (e.pointerType === 'touch') return; hot = null; seq++; globo.hidden = true; path = new Set(); deps = new Set(); paint(); };
   cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0013), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   async function click(n) {
     if (S.busy) return; globo.hidden = true;

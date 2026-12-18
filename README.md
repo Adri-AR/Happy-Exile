@@ -6,10 +6,12 @@
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Adri-AR/Happy-Exile?label=versi%C3%B3n&color=ff9f3d&labelColor=211a16&style=for-the-badge" alt="Última versión"></a>
   <a href="../../releases"><img src="https://img.shields.io/github/downloads/Adri-AR/Happy-Exile/total?label=descargas&color=dca3ff&labelColor=211a16&style=for-the-badge" alt="Descargas"></a>
   <img src="https://img.shields.io/badge/Windows-10%20y%2011-86bdf0?labelColor=211a16&style=for-the-badge" alt="Windows 10 y 11">
+  <a href="https://adri-ar.github.io/Happy-Exile/"><img src="https://img.shields.io/badge/web%20y%20m%C3%B3vil-sin%20instalar-f0b452?labelColor=211a16&style=for-the-badge" alt="Web y móvil, sin instalar"></a>
   <img src="https://img.shields.io/badge/idioma-espa%C3%B1ol%20e%20ingl%C3%A9s-86d3a1?labelColor=211a16&style=for-the-badge" alt="Español e inglés">
 </p>
 
 <p align="center">
+  <b><a href="https://adri-ar.github.io/Happy-Exile/">🌐 Abrir en el navegador</a></b> ·
   <b><a href="../../releases/latest">⬇️ Descargar</a></b> ·
   <a href="#qué-hace">Qué hace</a> ·
   <a href="#primeros-pasos">Primeros pasos</a> ·
@@ -21,11 +23,17 @@ Happy Exile es un planificador de builds y simulador de crafteo para **Path of E
 cálculo que Path of Building, pero te cuenta los resultados para que los entiendas a la primera: cuánto pegas,
 cuántos golpes aguantas y qué arreglar antes.
 
-## Descargar
+## Úsalo en el navegador o en el móvil
 
-> [!TIP]
-> **¿Sin instalar nada?** Prueba la **versión web**, que funciona en el navegador (Chrome, Edge, Firefox): `https://adri-ar.github.io/Happy-Exile/`.
-> Es gratis y los cálculos se hacen en tu propio navegador. Tus builds se guardan en él; usa «Compartir» para tener una copia.
+**[adri-ar.github.io/Happy-Exile](https://adri-ar.github.io/Happy-Exile/)**: sin instalar nada, gratis, en el ordenador
+(Chrome, Edge, Firefox, Safari) y en el **móvil o la tablet**, con un diseño pensado para pantallas pequeñas.
+
+- Es el mismo programa: mismo motor de cálculo, mismas pantallas y los mismos códigos para compartir builds.
+- Los cálculos se hacen en tu propio navegador. La primera vez tarda unos segundos en preparar el motor; después arranca enseguida.
+- Tus builds se guardan en ese navegador. Usa «Compartir» para tener una copia o pasarlas de un dispositivo a otro.
+- Los precios de poe.ninja se actualizan solos cada hora.
+
+## Descargar para Windows
 
 | | Archivo | Para quién |
 |:-:|---|---|
@@ -113,8 +121,9 @@ Solo para los precios, las imágenes de los objetos, los enlaces de pobb.in y la
 
 Happy Exile is a build planner and crafting simulator for **Path of Exile 2**. It runs on the Path of Building engine
 and explains the results in plain language: how hard you hit, how many hits you survive, what to fix first, and what
-to craft with the items you find. Grab the installer or the portable zip from
-[Releases](../../releases/latest), then switch the language in **Ajustes** (Settings).
+to craft with the items you find. Use it right away in your browser or on your phone at
+[adri-ar.github.io/Happy-Exile](https://adri-ar.github.io/Happy-Exile/) (nothing to install), or grab the Windows
+installer or portable zip from [Releases](../../releases/latest). Switch the language in **Ajustes** (Settings).
 
 ## Para desarrollar
 

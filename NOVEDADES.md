@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.8.4
+
+- Versión web en el móvil, con un diseño propio: barra de arriba compacta (deshacer, guardar y un menú con lo demás), menú de secciones desplegable y pantallas a una columna.
+- Árbol de pasivas en pantallas táctiles: se amplía con dos dedos; un toque enseña qué hace el nodo y otro toque lo coge o lo quita. El panel va abajo y se puede ocultar.
+- El README explica que Happy Exile funciona en el navegador y en el móvil.
+
 ## 1.8.3
 
 - Árbol de pasivas: la ascendencia sale en el centro del árbol, como en el juego, con su ilustración de fondo.

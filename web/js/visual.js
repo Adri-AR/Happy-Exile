@@ -1,6 +1,7 @@
 // Ilustraciones, iconos propios y ayudas al pasar el ratón.
 import { h, L, D, N, cfg, icon } from './base.js';
 const P = {
+  menu: 'M4 6h16M4 12h16M4 18h16', deshacer: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', panel: 'M4 15l8-7 8 7',
   resumen: 'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-4H4z', equipo: 'M12 3 4 6v6c0 5 3.500 8 8 9.500 4.500-1.500 8-4.500 8-9.500V6z', habilidades: 'M13 2 5 14h6l-1 8 9-13h-6z',
   arbol: 'M12 21v-8M12 13 6 8M12 13l6-5M12 10V4M6 8V5M18 8V5M9 21h6', situacion: 'M5 4l14 14M19 4 5 18M4 15l5 5M20 15l-5 5', graficos: 'M4 20V10M10 20V4M16 20v-8M21 20H3',
   consejos: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c.8.800 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0 0 12 3z', comparar: 'M12 4v16M5 8h14M5 8l-3 6h6zM19 8l-3 6h6z', precio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM14.500 9c-.5-1-1.500-1.500-2.500-1.500-3 0-3 4 0 4.500s3 4.500 0 4.500c-1.200 0-2.200-.6-2.700-1.700M12 6v12',
