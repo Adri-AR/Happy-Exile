@@ -1,5 +1,13 @@
 # Novedades
 
+## 1.9.0
+
+- Crafteo nuevo, paso a paso: 1) tu objeto, 2) qué quieres, 3) cómo hacerlo y 4) probarlo sin gastar. Las dos entradas de antes («Me ha caído un objeto» y «Quiero copiar uno») son ahora una sola.
+- El recuadro para pegar el objeto está abierto desde el principio y se lee solo al pegarlo.
+- En cada modificador eliges qué niveles te valen con una tira de números (1 es el mejor). Puedes marcar varios, aunque no vayan seguidos, y la probabilidad se recalcula al momento.
+- «o…»: junta modificadores para que te valga cualquiera de ellos, por ejemplo resistencia al frío o al rayo. Sube mucho la probabilidad.
+- El botón «atrás» (y el de tu móvil) vuelve al paso anterior del crafteo; desde el primero, a la sección anterior.
+
 ## 1.8.6
 
 - Pantallas grandes y ultra panorámicas: el contenido ya no se estira de lado a lado; queda en una columna centrada cómoda de leer. El árbol de pasivas sigue usando todo el ancho, y Gráficos y Situación de combate aprovechan algo más de espacio.

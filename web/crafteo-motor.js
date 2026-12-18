@@ -181,14 +181,17 @@ export function allActions(ctx) {
   return A;
 }
 
-/** targets: [{fam, minLevel}] · start: objeto {r, mods} o null para base vacía */
+/** targets: [{fam, minLevel}] o [{ids: [ids de modificador aceptados]}] (pueden ser de varias familias del mismo lado:
+ *  «uno de estos») · start: objeto {r, mods} o null para base vacía */
 export function makeSolver(ctx, targets, opts) {
   const { price, basePrice = 0, start = null, restart = true } = opts;
   const all = [...ctx.mods, ...ctx.des, ...ctx.ess.map(e => e.mod)];
   const T = targets.map(t => {
-    const ok = new Set(all.filter(m => m.fam === t.fam && m.l >= t.minLevel).map(m => m.id));
-    const ref = all.find(m => m.fam === t.fam);
-    return { ...t, ok, side: ref.side, g: ref.g, des: !!ref.des };
+    const ok = new Set(t.ids ? t.ids : all.filter(m => m.fam === t.fam && m.l >= t.minLevel).map(m => m.id));
+    const ref = all.find(m => ok.has(m.id)) || all.find(m => m.fam === t.fam);
+    // grupos que ocupa el objetivo: con «uno de estos» puede ser más de uno
+    const gs = new Set(all.filter(m => ok.has(m.id)).map(m => m.g)); if (!gs.size) gs.add(ref.g);
+    return { ...t, ok, gs, side: ref.side, g: ref.g, des: !!ref.des };
   });
   const n = T.length;
   // Estado: estados de objetivos (0 falta, 1 logrado, 2 grupo ocupado por otro nivel), basura por lado, rareza,
@@ -199,7 +202,7 @@ export function makeSolver(ctx, targets, opts) {
   const abstract = item => {
     const s = { t: Array(n).fill(0), p: 0, s: 0, r: item.r, c: 0, f: 0, d: 0 };
     for (const m of item.mods) {
-      const i = T.findIndex((t, k) => !s.t[k] && (t.ok.has(m.id) || (t.g === m.g && t.side === m.side)));
+      const i = T.findIndex((t, k) => !s.t[k] && (t.ok.has(m.id) || (t.gs.has(m.g) && t.side === m.side)));
       if (i >= 0) { s.t[i] = T[i].ok.has(m.id) ? 1 : 2; if (m.crafted) s.c = i + 1; if (m.frac) s.f = i + 1; }
       else { m.side === 'p' ? s.p++ : s.s++; if (m.crafted) s.c = n + 1; if (m.frac) s.f = n + 1; if (m.des) s.d = m.side === 'p' ? 1 : 2; }
     }
@@ -214,7 +217,7 @@ export function makeSolver(ctx, targets, opts) {
     for (const m of ctx.mods) {
       if (m.l < floor) continue;
       let i = T.findIndex(t => t.ok.has(m.id)); if (i >= 0) { o.ok[i] += m.w; continue; }
-      i = T.findIndex(t => t.g === m.g && t.side === m.side && !t.des); if (i >= 0) { o.bad[i] += m.w; continue; }
+      i = T.findIndex(t => t.gs.has(m.g) && t.side === m.side && !t.des); if (i >= 0) { o.bad[i] += m.w; continue; }
       G[m.side].set(m.g, (G[m.side].get(m.g) || 0) + m.w);
     }
     for (const side of ['p', 's']) { let a = 0, b = 0; for (const w of G[side].values()) { a += w; b += w * w; } o.other[side] = a; o.avg[side] = a ? b / a : 0; }
@@ -231,7 +234,7 @@ export function makeSolver(ctx, targets, opts) {
       const j = sd === 'p' ? s.p : s.s, oth = Math.max(0, o.other[sd] - j * o.avg[sd]);
       if (oth > 0) { const q = clone(s); sd === 'p' ? q.p++ : q.s++; out.push([q, oth]); tot += oth; }
       for (let i = 0; i < n; i++) if (T[i].side === sd && !s.t[i]) {
-        if (T.some((t, k) => k !== i && t.g === T[i].g && s.t[k])) continue;
+        if (T.some((t, k) => k !== i && s.t[k] && [...t.gs].some(g => T[i].gs.has(g)))) continue;
         if (o.ok[i]) { const q = clone(s); q.t[i] = 1; out.push([q, o.ok[i]]); tot += o.ok[i]; }
         if (o.bad[i]) { const q = clone(s); q.t[i] = 2; out.push([q, o.bad[i]]); tot += o.bad[i]; }
       }
@@ -275,7 +278,7 @@ export function makeSolver(ctx, targets, opts) {
       if (sideN(s, 'p') + sideN(s, 's') < 2) for (const q of ['', 'G', 'P']) if (usable('augment' + q)) add({ k: 'augment', orb: 'augment' + q }, adds(s, FLOOR['augment' + q]));
       const z = clone(s); z.r = 2;
       for (const q of ['', 'G', 'P']) if (usable('regal' + q)) for (const side of [null, 'p', 's']) if (!side || needSide(z, side)) add({ k: 'regal', orb: 'regal' + q, side }, adds(z, FLOOR['regal' + q], side));
-      for (const { e, i } of essOk) if (!e.perfect && !s.t[i] && !T.some((t, k) => s.t[k] && t.g === T[i].g)) { const q = clone(z); q.t[i] = 1; q.c = i + 1; add({ k: 'ess', e }, [[q, 1]]); }
+      for (const { e, i } of essOk) if (!e.perfect && !s.t[i] && !T.some((t, k) => s.t[k] && [...t.gs].some(g => T[i].gs.has(g)))) { const q = clone(z); q.t[i] = 1; q.c = i + 1; add({ k: 'ess', e }, [[q, 1]]); }
     }
     if (s.r === 2) {
       const [lp, ls] = lim(2), np = sideN(s, 'p'), ns = sideN(s, 's');

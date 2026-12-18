@@ -219,6 +219,7 @@ if (WEB) {
     let hecho = true;
     if (dl) dl.close();
     else if (navEl?.classList.contains('abierto')) navEl.classList.remove('abierto');
+    else if (view?.atras?.()) { /* la sección vuelve a su paso anterior */ }
     else if ($('.marco') && pila.length) go(pila.pop(), null, true);
     else if ($('.marco') && S.b) { pila.length = 0; inicio(); }
     else hecho = false;
