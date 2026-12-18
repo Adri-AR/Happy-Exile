@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.8.3
+
+- Árbol de pasivas: la ascendencia sale en el centro del árbol, como en el juego, con su ilustración de fondo.
+- Nuevo apartado «Ascendencia» en el árbol: eliges la tuya pulsando su retrato, ves los puntos usados (de 8) y qué nodos de ascendencia te dan más daño o aguante, medidos en tu build.
+- Precio: se aclara que lo de precio seguro ya está incluido en el total aproximado.
+
 ## 1.8.2
 
 - Consejos va más rápido: se calcula por partes (ves cada parte en cuanto está), se recuerda si vuelves sin haber cambiado nada, y se adelanta solo cuando dejas la build quieta un momento.

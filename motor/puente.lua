@@ -372,7 +372,7 @@ function H.suggestNodes(p)
 	local bd, be = dpsOf(b), b.TotalEHP or 1
 	for i, id in ipairs(ordenadas(build.spec.nodes)) do
 		local n = build.spec.nodes[id]
-		if enTrozo(p, i) and not n.alloc and n.path and (n.type == "Notable" or n.type == "Keystone") and (n.pathDist or 99) <= max and (n.ascendancyName == nil or p.asc) and n.modKey ~= "" then
+		if enTrozo(p, i) and not n.alloc and n.path and (n.type == "Notable" or n.type == "Keystone") and (n.pathDist or 99) <= max and (p.soloAsc and n.ascendancyName == build.spec.curAscendClassName or not p.soloAsc and (n.ascendancyName == nil or p.asc)) and (not p.maxCost or #n.path <= p.maxCost) and n.modKey ~= "" then
 			local set = {}
 			for _, d in ipairs(n.path) do set[d] = true end
 			local o = f({ addNodes = set }, true)

@@ -171,3 +171,16 @@ dialog{background:var(--mesa);color:inherit;border:1px solid var(--alto);border-
 .motorcarga .cargabarra{height:8px;border-radius:4px;background:var(--borde);overflow:hidden}
 .motorcarga .cargabarra i{display:block;height:100%;background:var(--farol);border-radius:4px;transition:width .12s linear}
 @media (prefers-reduced-motion:reduce){.motorcarga .cargabarra i{transition:none}}
+
+.ascpanel{display:grid;gap:6px;margin:4px 0 12px;padding:10px 0 0;border-top:1px solid var(--linea)}
+.ascpanel h3{margin:0}
+.ascpanel select{width:100%}
+.ascretratos{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.ascret{display:grid;justify-items:center;gap:4px;padding:6px 4px;background:none;border:1px solid transparent;border-radius:10px;font-weight:400;font-size:13px;line-height:1.15;text-align:center}
+.ascret img{width:58px;height:58px;border-radius:50%;border:2px solid var(--borde);filter:saturate(.75) brightness(.85)}
+.ascret:hover img{filter:none}
+.ascret.on{border-color:var(--farol);background:var(--sel)}
+.ascret.on img{border-color:var(--farol);filter:none}
+.ascret,.ascret.on{color:var(--papel)}
+button.ascret,button.ascret:hover{background:none;color:var(--papel)}
+button.ascret.on,button.ascret.on:hover{background:var(--alto);color:var(--papel);border-color:var(--farol)}

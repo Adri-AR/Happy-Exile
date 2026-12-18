@@ -1,9 +1,23 @@
 import { fill, $, h, L, S, D, cfg, nf, pct, M, N, eng, fail, deltas, toast, dialog } from './base.js';
 import { act } from './app.js';
+import { claseUrl } from './visual.js';
 const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
 const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
 const img = {}; const load = n => img[n] || (img[n] = new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[n + '!'] = i; ok(i); }; i.onerror = no; i.src = 'img/' + n; }));
 let cam = null;
+// La ascendencia se dibuja en el hueco central del árbol (como en el juego), dentro de este radio.
+const HUECO = 1330;
+/** Copia de los nodos y uniones con la ascendencia elegida movida y encogida al centro. */
+function colocar(T, asc) {
+  const ns = T.nodes.filter(n => n.a === asc);
+  if (!asc || !ns.length) return { V: T.nodes, E: T.edges, M: D.nodo, k: 1 };
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const n of ns) { a = Math.min(a, n.x); b = Math.min(b, n.y); c = Math.max(c, n.x); d = Math.max(d, n.y); }
+  const cx = (a + c) / 2, cy = (b + d) / 2, rad = Math.max(...ns.map(n => Math.hypot(n.x - cx, n.y - cy))) + 90, k = Math.min(1, HUECO / rad);
+  const tx = x => (x - cx) * k, ty = y => (y - cy) * k;
+  const M = new Map(D.nodo), V = T.nodes.map(n => { if (n.a !== asc) return n; const m = { ...n, x: tx(n.x), y: ty(n.y), dentro: true }; M.set(n.i, m); return m; });
+  const E = T.edges.map(e => e.length > 2 && M.get(e[0])?.dentro && M.get(e[1])?.dentro ? [e[0], e[1], tx(e[2]), ty(e[3])] : e);
+  return { V, E, M, k };
+}
 // colores del tema, leídos una vez
 let pal = {}; addEventListener('tema', () => { pal = {}; });
 const co = (k, d) => pal[k] ||= getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim() || d;
@@ -13,16 +27,18 @@ export function arbol(root) {
   root.className = 'vista llena';
   const T = D.arbol, cv = h('canvas', { id: 'lienzo', tabIndex: 0, 'aria-label': L('Árbol de pasivas', 'Passive tree') }), cx = cv.getContext('2d');
   const info = h('div'), sug = h('div'), globo = h('div.globo', { hidden: true });
-  const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(T.nodes.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
+  const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(G.V.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
   const count = h('div.tenue.mini');
   let match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
   fill(root, cv, h('div.sobre.izq', info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
   const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
+  let G = colocar(T, S.b.asc), Gasc = S.b.asc;
+  const nodo = i => G.M.get(i);
   const size = () => { const r = root.getBoundingClientRect(), k = devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; paint(); };
   const bounds = ns => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const n of ns) { a = Math.min(a, n.x); b = Math.min(b, n.y); c = Math.max(c, n.x); d = Math.max(d, n.y); } return [a, b, c, d]; };
   const fit = (ns, pad = 900) => { if (!ns.length) return; const [a, b, c, d] = bounds(ns), r = root.getBoundingClientRect(), w = Math.max(300, r.width - 340); const z = Math.min(w / (c - a + pad * 2), r.height / (d - b + pad * 2), .35); cam = { x: (a + c) / 2 - 170 / z, y: (b + d) / 2, z }; paint(); };
-  const center = () => { const ns = [...alloc].map(i => D.nodo.get(i)).filter(n => n && !n.a); const st = D.nodo.get(T.classes.find(c => c.id === S.b.classId)?.start); fit(ns.length > 3 ? ns : [st], ns.length > 3 ? 900 : 2600); };
-  const centerAsc = () => { const ns = T.nodes.filter(n => n.a && n.a === S.b.asc); if (!ns.length) return toast(L('Elige antes una ascendencia: pulsa el nombre de tu clase, arriba.', 'Pick an ascendancy first: press your class name, at the top.')); fit(ns, 300); };
+  const center = () => { const ns = [...alloc].map(nodo).filter(n => n && !n.a); const st = nodo(T.classes.find(c => c.id === S.b.classId)?.start); fit(ns.length > 3 ? ns : [st], ns.length > 3 ? 900 : 2600); };
+  const centerAsc = () => { const ns = G.V.filter(n => n.dentro); if (!ns.length) { fit([{ x: -HUECO, y: -HUECO }, { x: HUECO, y: HUECO }], 200); return toast(L('Elige antes una ascendencia en el panel de la izquierda.', 'Pick an ascendancy first in the left panel.')); } fit(ns, 260); };
   const zoom = (f, px, py) => { const r = cv.getBoundingClientRect(); px ??= r.width / 2; py ??= r.height / 2; const wx = cam.x + (px - r.width / 2) / cam.z, wy = cam.y + (py - r.height / 2) / cam.z; cam.z = Math.max(.012, Math.min(1.2, cam.z * f)); cam.x = wx - (px - r.width / 2) / cam.z; cam.y = wy - (py - r.height / 2) / cam.z; paint(); };
   let raf; const paint = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
   function draw() {
@@ -31,9 +47,17 @@ export function arbol(root) {
     cx.setTransform(z, 0, 0, z, W / 2 - cam.x * z, H / 2 - cam.y * z);
     const x0 = cam.x - W / 2 / z - 200, x1 = cam.x + W / 2 / z + 200, y0 = cam.y - H / 2 / z - 200, y1 = cam.y + H / 2 / z + 200, inV = n => n.x > x0 && n.x < x1 && n.y > y0 && n.y < y1;
     const far = cam.z < .055, lw = Math.max(9, 1.3 / cam.z);
+    // círculo central de la ascendencia, con su nombre
+    cx.fillStyle = co('mesa', '#27314a'); cx.globalAlpha = .6; cx.beginPath(); cx.arc(0, 0, HUECO + 40, 0, 7); cx.fill();
+    const art = S.b.asc && img[claseUrl(S.b.asc).slice(4) + '!'];
+    if (S.b.asc && !art) load(claseUrl(S.b.asc).slice(4)).then(paint).catch(() => { });
+    if (art) { cx.save(); cx.beginPath(); cx.arc(0, 0, HUECO + 40, 0, 7); cx.clip(); cx.globalAlpha = .38; cx.drawImage(art, -HUECO - 40, -HUECO - 40, (HUECO + 40) * 2, (HUECO + 40) * 2); cx.restore(); cx.beginPath(); cx.arc(0, 0, HUECO + 40, 0, 7); }
+    cx.strokeStyle = co('farol', '#f0b452'); cx.lineWidth = Math.max(8, 1.5 / cam.z); cx.globalAlpha = .45; cx.stroke(); cx.globalAlpha = 1;
+    if (cam.z > .025) { cx.fillStyle = co('papel', '#f0ebdf'); cx.textAlign = 'center'; cx.textBaseline = 'middle'; const fs = Math.max(80, 15 / cam.z); cx.font = `700 ${fs}px Alegreya, serif`; cx.globalAlpha = .9;
+      if (S.b.asc) cx.fillText(`${N(S.b.asc)} · ${S.b.points.asc}/8`, 0, -HUECO - 40 - fs * .9); else cx.fillText(L('Elige tu ascendencia en el panel', 'Pick your ascendancy in the panel'), 0, 0); cx.globalAlpha = 1; }
     const styles = [[co('rama', '#4a587c'), lw], ['#f0b452', lw * 1.7], ['#ffe2a6', lw * 1.7], ['#f08a76', lw * 1.7], ['#86bdf0', lw * 1.5]], P = styles.map(() => new Path2D());
-    for (const e of T.edges) {
-      const a = D.nodo.get(e[0]), b = D.nodo.get(e[1]); if (!vis(a) || !vis(b) || (!inV(a) && !inV(b))) continue;
+    for (const e of G.E) {
+      const a = nodo(e[0]), b = nodo(e[1]); if (!vis(a) || !vis(b) || (!inV(a) && !inV(b))) continue;
       const A = alloc.has(a.i), B = alloc.has(b.i); let s = 0;
       if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = 2; else if (other && other.has(a.i) && other.has(b.i)) s = 4;
       const p = P[s];
@@ -42,9 +66,9 @@ export function arbol(root) {
     }
     styles.forEach(([c, w], i) => { cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(P[i]); });
     const sk = img['skills.webp!'], fr = img['frame.webp!'], I = T.sprites.icons;
-    for (const n of T.nodes) {
+    for (const n of G.V) {
       if (!R[n.t] || !vis(n) || !inV(n)) continue;
-      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1), dim = match && !match.has(n.i);
+      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1) * (n.dentro ? Math.max(.85, G.k) : 1), dim = match && !match.has(n.i);
       cx.globalAlpha = dim ? .22 : 1;
       if (far || !sk) { cx.fillStyle = on ? '#f0b452' : can ? '#ffe2a6' : other?.has(n.i) ? '#86bdf0' : n.t === 'Normal' ? co('nudo', '#5b6a90') : co('nudo2', '#8c9cc6'); cx.beginPath(); cx.arc(n.x, n.y, r * (n.t === 'Normal' ? .8 : 1), 0, 7); cx.fill(); }
       else {
@@ -57,7 +81,7 @@ export function arbol(root) {
       if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
     }
   }
-  const at = e => { const r = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z; let b = null, bd = 1e9; for (const n of T.nodes) { if (!R[n.t] || !vis(n)) continue; const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(R[n.t] * 1.1, 7 / cam.z); if (d < lim && d < bd) { bd = d; b = n; } } return b; };
+  const at = e => { const r = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z; let b = null, bd = 1e9; for (const n of G.V) { if (!R[n.t] || !vis(n)) continue; const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(R[n.t] * 1.1, 7 / cam.z); if (d < lim && d < bd) { bd = d; b = n; } } return b; };
   let seq = 0, tm;
   const tip = (n, e) => {
     if (!n) { globo.hidden = true; return; }
@@ -89,13 +113,29 @@ export function arbol(root) {
   const suggest = async goal => {
     fill(sug, h('p.tenue', L('Buscando…', 'Searching…')));
     try { const r = await eng('suggestNodes', { goal, depth: 8 }); hi = new Set(r.list.map(x => x.id)); paint();
-      fill(sug, h('p.mini.tenue', { style: 'margin-top:8px' }, L('Los que más dan por punto gastado, a 8 puntos o menos:', 'Best value per point spent, within 8 points:')), r.list.length ? h('div.lista', { style: 'max-height:38vh' }, r.list.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: async () => { await act('node', { id: x.id }); suggest(goal); }, onmouseenter: () => { const n = D.nodo.get(x.id); eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); if (cam.z < .05) cam.z = .09; cam.x = n.x - 170 / cam.z; cam.y = n.y; paint(); } }, h('span', x.name, h('small', L(`${x.cost} puntos`, `${x.cost} points`))), h('b.sube', '+' + pct(goal === 'def' ? x.ehp : x.dps))))) : h('p', L('No hay nada cerca que mejore eso.', 'Nothing nearby improves that.'))); } catch (e) { fail(e); }
+      fill(sug, h('p.mini.tenue', { style: 'margin-top:8px' }, L('Los que más dan por punto gastado, a 8 puntos o menos:', 'Best value per point spent, within 8 points:')), r.list.length ? h('div.lista', { style: 'max-height:38vh' }, r.list.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: async () => { await act('node', { id: x.id }); suggest(goal); }, onmouseenter: () => { const n = nodo(x.id); eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); if (cam.z < .05) cam.z = .09; cam.x = n.x - 170 / cam.z; cam.y = n.y; paint(); } }, h('span', x.name, h('small', L(`${x.cost} puntos`, `${x.cost} points`))), h('b.sube', '+' + pct(goal === 'def' ? x.ehp : x.dps))))) : h('p', L('No hay nada cerca que mejore eso.', 'Nothing nearby improves that.'))); } catch (e) { fail(e); }
+  };
+  // Apartado de ascendencia: elegirla, ver puntos y qué nodos te dan más
+  let ascSug = null, ascRev = NaN;
+  const panelAsc = () => {
+    const b = S.b, cl = T.classes.find(c => c.id === b.classId), p = b.points, libres = 8 - p.asc;
+    const elige = v => act('class', { classId: b.classId, ascId: v }).then(() => { if (v) setTimeout(centerAsc, 50); });
+    const ops = (cl?.asc || []).filter(a => T.nodes.some(n => n.a === a.name));
+    const sel = h('div.ascretratos', { role: 'radiogroup', 'aria-label': L('Ascendencia', 'Ascendancy') }, ops.map(a => h('button.ascret', { role: 'radio', 'aria-checked': String(a.id === b.ascId), class: a.id === b.ascId ? 'on' : '', title: N(a.name), onclick: () => { if (a.id !== b.ascId) elige(a.id); } }, h('img', { src: claseUrl(a.name), alt: '' }), h('span', N(a.name)))));
+    if (b.asc && libres > 0 && ascRev !== S.rev) { ascRev = S.rev; ascSug = null; eng('suggestNodes', { goal: 'both', depth: 8, soloAsc: true, maxCost: libres }).then(r => { ascSug = r.list.slice(0, 4); if (root.isConnected) update(); }).catch(() => { ascSug = []; }); }
+    return h('section.ascpanel', h('div.fila.entre', h('h3', L('Ascendencia', 'Ascendancy')), b.asc ? h('b', `${p.asc} / 8`) : null), sel,
+      b.asc && cfg.mode === 'adv' ? h('button.li.mini', { onclick: () => elige(0) }, L('Quitar la ascendencia', 'Remove the ascendancy')) : null,
+      !b.asc ? h('p.mini.tenue', L('Te da los nodos más fuertes del juego: 8 puntos que se consiguen en las pruebas de ascendencia. Elige una y aparecerá en el centro del árbol.', 'It gives the strongest nodes in the game: 8 points earned in the ascendancy trials. Pick one and it appears in the centre of the tree.'))
+        : h('div', h('button.mini', { onclick: centerAsc }, L('Ver en el árbol', 'Show on the tree')),
+          libres > 0 ? [h('p.mini.tenue', { style: 'margin:8px 0 4px' }, L(`Te quedan ${libres} puntos. Lo que más te da:`, `${libres} points left. What gives you the most:`)),
+            !ascSug ? h('p.mini.tenue', L('Midiendo…', 'Measuring…')) : ascSug.length ? h('div.lista', ascSug.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: () => act('node', { id: x.id }), onmouseenter: () => { eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); } }, h('span', N(x.name), h('small', L(`${x.cost} ${x.cost === 1 ? 'punto' : 'puntos'}`, `${x.cost} ${x.cost === 1 ? 'point' : 'points'}`))), h('b.sube', '+' + pct(x.dps > x.ehp ? x.dps : x.ehp), h('small', x.dps > x.ehp ? L(' daño', ' dmg') : L(' aguante', ' tough')))))) : h('p.mini.tenue', L('Ningún nodo cercano mejora el daño o el aguante medidos; mira sus efectos en el árbol.', 'No nearby node improves measured damage or toughness; check their effects on the tree.'))] : h('p.mini.tenue', { style: 'margin-top:6px' }, L('Has usado los 8 puntos.', 'You have used all 8 points.'))));
   };
   const update = () => {
-    const b = S.b; alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; path = new Set(); deps = new Set();
+    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; path = new Set(); deps = new Set();
     const p = b.points, sh = p.w1 + p.w2 + p.w3 - Math.max(p.w1, p.w2, p.w3);
-    fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), h('div.fila.entre.mini.tenue', { style: 'margin-bottom:8px' }, h('span', L('Ascendencia', 'Ascendancy')), h('span', `${p.asc} / 8`)), p.w1 + p.w2 ? h('div.fila.entre.mini.tenue', h('span', L('Por juego de armas', 'Per weapon set')), h('span', `${p.w1} / ${p.w2}`)) : '',
+    fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), p.w1 + p.w2 ? h('div.fila.entre.mini.tenue', h('span', L('Por juego de armas', 'Per weapon set')), h('span', `${p.w1} / ${p.w2}`)) : '',
       h('div.fila', { style: 'margin-bottom:10px' }, h('button', { onclick: () => suggest('dps') }, L('Más daño', 'More damage')), h('button', { onclick: () => suggest('def') }, L('Más aguante', 'More toughness'))), S.other ? h('label.fila.mini', { style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: !!S.showOther, onchange: e => { S.showOther = e.target.checked; update(); } }), L('Ver en azul el árbol de «', 'Show in blue the tree of “') + S.otherName + L('»', '”')) : '',
+      panelAsc(),
       cfg.mode === 'adv' ? h('button.li.mini', { onclick: () => { hi = new Set(); act('resetTree'); } }, L('Vaciar el árbol', 'Clear the tree')) : '');
     paint();
   };
