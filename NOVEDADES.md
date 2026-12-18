@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.8.6
+
+- Pantallas grandes y ultra panorámicas: el contenido ya no se estira de lado a lado; queda en una columna centrada cómoda de leer. El árbol de pasivas sigue usando todo el ancho, y Gráficos y Situación de combate aprovechan algo más de espacio.
+- Consejos: en pantallas anchas, «Arregla esto primero» y «Cambios que puedes hacer ya» salen uno al lado del otro.
+
 ## 1.8.5
 
 - Móvil: en Precio, el total sale arriba del todo.

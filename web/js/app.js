@@ -37,7 +37,7 @@ export function refresh() {
   fill(navEl, h('button.navtoggle.solomovil', { 'aria-expanded': 'false', onclick: e => { e.stopPropagation(); const a = navEl.classList.toggle('abierto'); e.currentTarget.setAttribute('aria-expanded', String(a)); } }, ic(S.view in VIEWS ? S.view : 'resumen', 21), h('span', L(actual[0], actual[1])), h('span.flecha', '▾')),
     h('div.navlista', ...Object.entries(VIEWS).map(([k, v]) => h('button', { class: S.view === k ? 'act' : '', disabled: !S.b && k !== 'crafteo', onclick: () => go(k) }, ic(k, 21), L(v[0], v[1])))), h('div.fin', L('Producto no afiliado a Grinding Gear Games ni respaldado por ella.', "This product isn't affiliated with or endorsed by Grinding Gear Games in any way.")));
   if (!view || view.key !== S.view || !view.update) {
-    const key = S.view; holder.className = 'vista'; fill(holder);
+    const key = S.view; holder.className = 'vista'; holder.dataset.v = key; fill(holder);
     view = { key, ...(VIEWS[key][2](holder, S.arg) || {}) }; S.arg = null;
   } else view.update();
 }
