@@ -534,6 +534,12 @@ function H.suggestSupports(p)
 	local base = calcs_out and nil
 	local function eval() wipeGlobalCache(); local env = build.calcsTab.calcs.buildOutput(build, "CALCULATOR"); local o = env.player.output; return (o.CombinedDPS or 0) + (o.Minion and o.Minion.CombinedDPS or 0), o end
 	local ok, b = pcall(eval)
+	local sobre = false
+	if not ok or b <= 0 then
+		-- la habilidad no hace daño por sí sola: se mide cómo cambia el daño de tu habilidad principal
+		build.mainSocketGroup = oldMain; sobre = true
+		ok, b = pcall(eval)
+	end
 	local have, res = {}, arr {}
 	for _, x in ipairs(g.gemList) do have[x.nameSpec] = true end
 	do
@@ -558,7 +564,7 @@ function H.suggestSupports(p)
 	table.sort(res, function(a, c) if (a.gain or -9) ~= (c.gain or -9) then return (a.gain or -9) > (c.gain or -9) end return a.name < c.name end)
 	local r = arr {}
 	for i = 1, math.min(p.all and 400 or p.limit or 15, #res) do r[i] = res[i] end
-	return { list = r, noDamage = not (ok and b > 0) }
+	return { list = r, noDamage = sobre, none = not (ok and b > 0) }
 end
 
 -- configuración

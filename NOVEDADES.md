@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.7.2
+
+- La ventana de apoyos se llama ahora «Gemas compatibles»: salen todas directamente, cada una con lo que sube o baja el daño a la derecha.
+- Si la habilidad no hace daño por sí sola (auras, rabia de sangre…), el porcentaje es el cambio en el daño de tu habilidad principal.
+
 ## 1.7.1
 
 - «Mejores apoyos» ahora enseña todas las gemas de apoyo compatibles, aunque no suban el daño: ves cuánto sube o baja cada una y puedes probar lo que quieras. Hay una casilla para ver solo las que suben el daño.
