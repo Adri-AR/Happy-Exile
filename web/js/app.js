@@ -5,7 +5,7 @@ import { equipo } from './equipo.js';
 import { habilidades } from './habilidades.js';
 import { situacion } from './situacion.js';
 import { comparar } from './comparar.js';
-import { precio, renovar } from './precio.js';
+import { precio, renovar, selLiga } from './precio.js';
 import { crafteo } from './crafteo.js';
 import { graficos } from './graficos.js';
 import { consejos, consejoDelDia } from './consejos.js';
@@ -140,8 +140,7 @@ async function compartir() {
 }
 async function ajustes() {
   const sel = (k, o) => h('select', { onchange: e => { cfg[k] = e.target.value; } }, o.map(([v, t]) => h('option', { value: v, selected: cfg[k] === v }, t)));
-  const lg = h('select', { onchange: e => { cfg.league = e.target.value; S.prices = null; } }, h('option', { value: cfg.league }, cfg.league || L('Liga actual', 'Current league')));
-  api('leagues').then(l => fill(lg, ...l.map(x => h('option', { value: x.id, selected: x.id === cfg.league }, x.name)))).catch(() => {});
+  const lg = selLiga();
   let info = h('p.tenue.mini'); api('settings').then(r => { info.textContent = `Happy Exile ${r.version}. ${L('Tus builds y ajustes están en', 'Your builds and settings are in')} ${r.home}`; }).catch(() => {});
   const row = (t, d, c) => h('div.op', h('b', t), c, h('span', d));
   const ct = h('input', { value: cfg.contact, oninput: e => { cfg.contact = e.target.value; }, placeholder: L('opcional', 'optional') });
@@ -191,10 +190,17 @@ function ventanaVersion() {
     } }] });
 }
 
-new EventSource('/api/vivo'); // mantiene el programa abierto mientras lo esté la ventana
 addEventListener('beforeunload', e => { if (S.dirty) e.preventDefault(); });
+/** Solo una ventana a la vez: la segunda avisa y no carga nada. */
+async function soloUna() {
+  if (!navigator.locks) return;
+  const pide = o => new Promise(ok => navigator.locks.request('happyexile', o, l => { ok(!!l); return l ? new Promise(() => {}) : null; }).catch(() => { if (S.b || S.viva) { S.dirty = false; fill($('#app'), h('p.carga', L('Happy Exile sigue en otra ventana. Puedes cerrar esta.', 'Happy Exile continues in another window. You can close this one.'))); S.viva?.close(); } }));
+  for (let i = 0; i < 6; i++) { if (await pide({ ifAvailable: true })) return; await new Promise(r => setTimeout(r, 250)); } // al recargar tarda un instante en soltarse
+  await new Promise(ok => fill($('#app'), h('div.carga', h('p', 'Happy Exile ya está abierto en otra ventana. / Happy Exile is already open in another window.'), h('p', { style: 'margin-top:12px' }, h('button', { onclick: async () => { await pide({ steal: true }); ok(); } }, 'Usarlo aquí / Use it here')))));
+}
 (async () => {
   try {
+    await soloUna(); S.viva = new EventSource('/api/vivo'); // mantiene el programa abierto mientras lo esté la ventana
     const [s, ...d] = await Promise.all([api('settings'), ...['arbol', 'crafteo', 'es', 'iconos', 'pesos', 'arte'].map(n => fetch(`/datos/${n}.json`).then(r => r.json()))]);
     const { manual, objetos, ...rest } = s.s; try { S.objetos = JSON.parse(objetos || '[]'); } catch { } Object.assign(cfg, rest); tema(cfg.tema); try { S.manual = JSON.parse(manual || '{}'); } catch { } [D.arbol, D.crafteo, D.es, D.iconos, D.pesos, D.arte] = d; D.habs = new Set(D.arte.hab);
     D.baseSet = new Set(D.crafteo.bases.map(b => b.n).concat(Object.keys(D.iconos).filter(k => / (Charm|Flask)$/.test(k)))); D.nodo = new Map(D.arbol.nodes.map(n => [n.i, n]));

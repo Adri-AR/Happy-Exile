@@ -50,6 +50,19 @@ func refreshIcon() {
 	syscall.NewLazyDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x2000, 0x0005, uintptr(unsafe.Pointer(p)), 0) // SHCNE_UPDATEITEM, SHCNF_PATHW
 }
 
+// soloUna reserva un nombre en Windows: si ya lo tiene otro Happy Exile de este usuario, devuelve false.
+var mutexHandle uintptr
+
+func soloUna() bool {
+	n, _ := syscall.UTF16PtrFromString(`Local\HappyExile-1b6c`)
+	h, _, e := syscall.NewLazyDLL("kernel32.dll").NewProc("CreateMutexW").Call(0, 0, uintptr(unsafe.Pointer(n)))
+	if h == 0 {
+		return true // si Windows no deja crearlo, manda el puerto
+	}
+	mutexHandle = h
+	return e != syscall.Errno(183) // ERROR_ALREADY_EXISTS
+}
+
 // focusWindow trae al frente la ventana que ya está abierta.
 func focusWindow() bool {
 	u := syscall.NewLazyDLL("user32.dll")

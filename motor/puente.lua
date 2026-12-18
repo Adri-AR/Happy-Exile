@@ -27,6 +27,37 @@ main = main or __mainObject__.main
 main.defaultItemQuality = 0 -- un objeto pegado del juego sin calidad no tiene calidad
 local H, undo, redo = {}, {}, {}
 
+------------------------------------------------------------------ líneas que el motor no lee
+-- Frases de objetos únicos que el motor no reconoce pero equivalen exactamente a otra que sí calcula.
+local EQUIV = {
+	{ "^Energy Generation is doubled$", "Meta Skills gain 100%% more Energy" },
+	{ "^Inflicts Bleeding on Hit$", "Attacks have 100%% chance to cause Bleeding" },
+	{ "^Non%-Channelling Skills deal ([%d.]+%% increased Spell Damage per 100 maximum Life)$", "%1", { type = "SkillType", skillType = SkillType.Channel, neg = true } },
+	{ "^([%d.]+%% increased Damage with Hits) against targets in your Presence$", "%1", { type = "ActorCondition", actor = "enemy", var = "EnemyInPresence" } },
+	{ "^Bow Attacks have (%+[%d.]+%% Surpassing chance to fire an additional Projectile)$", "%1", nil, ModFlag.Bow },
+}
+do
+	local orig = modLib.parseMod
+	modLib.parseMod = function(line, ...)
+		if type(line) == "string" then
+			for _, q in ipairs(EQUIV) do
+				if line:match(q[1]) then
+					local l, extra = orig((line:gsub(q[1], q[2])), ...)
+					if l and not extra then
+						local r = copyTable(l)
+						for _, m in ipairs(r) do
+							if q[3] then t_insert(m, copyTable(q[3])) end
+							if q[4] then m.flags = bit.bor(m.flags or 0, q[4]) end
+						end
+						return r
+					end
+				end
+			end
+		end
+		return orig(line, ...)
+	end
+end
+
 local function frame()
 	build.buildFlag = true
 	launch.promptMsg = nil
@@ -83,6 +114,7 @@ local function itemData(item)
 			if item:CheckModLineVariant(ml) then
 				local ok, txt = pcall(itemLib.formatModLine, ml)
 				local t = ok and txt and strip(txt) or ml.line
+				t = t and t:gsub("%s*%(Not supported in PoB yet%)", "")
 				if t and t ~= "" then
 					t_insert(lines, { t = t, k = ml.crafted and "crafted" or ml.desecrated and "desecrated" or ml.fractured and "fractured" or kind, bad = (ml.extra and true) or nil })
 				end
@@ -185,6 +217,7 @@ function H.state()
 		m = metrics(o), stats = displayStats(), warnings = warn,
 		tree = { alloc = alloc, over = attrs, sets = sets, granted = granted },
 		slots = slotsData(), items = items, order = arr(copyTable(it.itemOrderList)),
+		trig = (function() local s = build.calcsTab.mainEnv.player.mainSkill; return s and s.infoMessage and { t = strip(s.infoMessage), rate = num(o.SkillTriggerRate), self = (s.infoMessage2 and strip(s.infoMessage2)) or nil } end)(),
 		skills = skillsData(), options = optionsData(), notes = build.notesTab and strip(build.notesTab.lastContent or "") or "",
 		sets = { tree = treeSets, items = titled(it.itemSetOrderList, it.itemSets, it.activeItemSetId, "Default"), skills = titled(st.skillSetOrderList, st.skillSets, st.activeSkillSetId, "Default"), config = titled(ct.configSetOrderList, ct.configSets, ct.activeConfigSetId, "Default") },
 		canUndo = #undo > 0, canRedo = #redo > 0,
@@ -384,6 +417,10 @@ function H.uniques()
 	local l = arr {}
 	for name, item in pairs(main.uniqueDB.list) do
 		if item.base and not (item.base.hidden) then
+			-- esta lista se leyó antes de añadir las equivalencias: se vuelve a leer lo que faltaba
+			for _, ml in ipairs(item.explicitModLines or {}) do
+				if ml.extra then local ok, it = pcall(function() return new("Item"):Item(item:BuildRaw()) end); if ok and it and it.base then item = it end break end
+			end
 			local d = itemData(item)
 			t_insert(l, { name = item.title or d.name, base = item.baseName, type = item.type, level = d.level, lines = d.lines, raw = item:BuildRaw() })
 		end
@@ -433,7 +470,17 @@ H.skill = function(p) return mutate(function()
 	elseif a == "main" then build.mainSocketGroup = p.group; if p.skill then g.mainActiveSkill = p.skill end
 	elseif a == "toggle" then g.enabled = not g.enabled
 	elseif a == "full" then g.includeInFullDPS = not g.includeInFullDPS
-	elseif a == "addGem" then t_insert(g.gemList, newGem(p.gem))
+	elseif a == "addGem" then
+		local n = newGem(p.gem)
+		local meta = false
+		for _, x in ipairs(g.gemList) do if x.gemData and x.gemData.tags and x.gemData.tags.meta then meta = true end end
+		t_insert(g.gemList, n)
+		local e = data.gems[p.gem] and data.gems[p.gem].grantedEffect
+		if meta and e and not e.support then
+			-- una habilidad metida en una gema meta es la que hace el daño: pasa a ser la que se calcula
+			st:ProcessSocketGroup(g); build.buildFlag = true; frame()
+			for i, s in ipairs(g.displaySkillList or {}) do if s.activeEffect.srcInstance == n or s.activeEffect.grantedEffect == e then g.mainActiveSkill = i end end
+		end
 	elseif a == "replaceGem" then g.gemList[p.gemIndex] = newGem(p.gem)
 	elseif a == "removeGem" then table.remove(g.gemList, p.gemIndex)
 	elseif a == "gem" then
@@ -452,13 +499,35 @@ H.skill = function(p) return mutate(function()
 	if g and a ~= "removeGroup" then st:ProcessSocketGroup(g) end
 	st:AddUndoState()
 end) end
+-- habilidades que se pueden meter en una gema meta, según las reglas de la propia gema
+function H.metaFits(p)
+	local g = build.skillsTab.socketGroupList[p.group]
+	local sup = {}
+	for _, x in ipairs(g and g.gemList or {}) do
+		local d = x.gemData
+		if d and d.tags and d.tags.meta then for _, e in ipairs(d.additionalGrantedEffects or {}) do if e.support then t_insert(sup, e) end end end
+	end
+	local r = arr {}
+	if #sup == 0 then return { list = r, all = true } end
+	local actor = {}; actor.enemy = { player = actor }
+	for id, gem in pairs(data.gems) do
+		local e = gem.grantedEffect
+		if e and not e.support and not (gem.tags and gem.tags.meta) then
+			for _, s in ipairs(sup) do
+				local ok, fits = pcall(calcLib.canGrantedEffectSupportActiveSkill, s, { actor = actor, activeEffect = { grantedEffect = e, gemData = gem, srcInstance = {} }, skillTypes = e.skillTypes, skillFlags = {}, minionSkillTypes = e.minionSkillTypes })
+				if not ok then error(fits, 0) end
+				if fits then t_insert(r, id) break end
+			end
+		end
+	end
+	return { list = r }
+end
 -- prueba cada gema de apoyo compatible en el grupo y ordena por mejora
 function H.suggestSupports(p)
 	local st = build.skillsTab
 	local g = st.socketGroupList[p.group]
 	if not g then return { list = arr {} } end
-	local skill
-	for _, s in ipairs(g.displaySkillList or {}) do skill = skill or s end
+	local skill = (g.displaySkillList or {})[g.mainActiveSkill or 1] or (g.displaySkillList or {})[1]
 	if not skill then return { list = arr {} } end
 	local oldMain = build.mainSocketGroup
 	build.mainSocketGroup = p.group
@@ -599,6 +668,22 @@ function H.charts()
 		r.types[t] = num(v / #hands) or 0
 	end
 	r.hitDPS = num(src.TotalDPS) or 0
+	-- conversiones y daño añadido de la habilidad principal, para poder explicar el gráfico
+	r.conv, r.gain = arr {}, arr {}
+	local sk = env.player.mainSkill
+	if sk and sk.skillModList and not r.minion then
+		local ml, cfg = sk.skillModList, sk.weapon1Cfg or sk.skillCfg
+		for _, b in ipairs(TYPES) do
+			local g = 0
+			for _, a in ipairs(TYPES) do
+				local ele = a == "Fire" or a == "Cold" or a == "Lightning"
+				local c = ml:Sum("BASE", cfg, "DamageConvertTo" .. b, a .. "DamageConvertTo" .. b, ele and "ElementalDamageConvertTo" .. b or nil)
+				if a ~= b and c > 0 then t_insert(r.conv, { a = a, b = b, v = math.min(100, c) }) end
+				g = math.max(g, ml:Sum("BASE", cfg, a .. "DamageGainAs" .. b, "DamageGainAs" .. b, ele and "ElementalDamageGainAs" .. b or nil))
+			end
+			if g > 0 then t_insert(r.gain, { b = b, v = g }) end
+		end
+	end
 	for _, k in ipairs({ "BleedDPS", "IgniteDPS", "PoisonDPS", "TotalDot", "DecayDPS", "ImpaleDPS", "CausticGroundDPS", "BurningGroundDPS" }) do if (src[k] or 0) > 0 then r.dots[k] = num(src[k]) end end
 	for _, s in ipairs(o.SkillDPS or {}) do t_insert(r.skills, { name = strip(s.name), dps = num((s.dps or 0) * (s.count or 1)) }) end
 	local d0, e0 = quick()

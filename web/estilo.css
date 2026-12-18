@@ -162,3 +162,5 @@ dialog{background:var(--mesa);color:inherit;border:1px solid var(--alto);border-
 [data-tema=pergamino] .grupo.arte{background:linear-gradient(90deg,var(--mesa) 42%,color-mix(in srgb,var(--mesa) 78%,transparent)),var(--arte) right top/auto 230px no-repeat,var(--mesa)}
 [data-tema=pergamino] .heroe,[data-tema=pergamino] .bcard,[data-tema=pergamino] .ccard{border:1px solid var(--linea)}
 .hay{position:fixed;right:22px;bottom:66px;z-index:90;display:flex;gap:13px;align-items:center;background:var(--hondo);border:2px solid var(--farol);border-radius:12px;padding:12px 15px;box-shadow:0 8px 30px #0007;max-width:min(640px,94vw)}.hay small{display:block;color:var(--tenue)}progress{accent-color:var(--farol);height:12px}
+
+.dentro{margin-top:14px;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--hondo) 55%,transparent)}.dentro .apoyos{margin-top:8px}.dentro h3{margin:0}

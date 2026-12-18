@@ -1,5 +1,14 @@
 # Novedades
 
+## 1.7.0
+
+- Gemas meta (Cast on Critical, Invocaciones…): ahora puedes meter habilidades dentro, solo las que acepta cada gema, y el daño que se calcula es el de la habilidad que lanza. Se ve cada cuánto salta.
+- El daño convertido se enseña en el tipo final: con Call of the Brotherhood el daño de rayo pasa a hielo en los gráficos, y se explica debajo.
+- Revisados los objetos únicos: varias líneas que el motor no leía (Rathpith Globe, Veilpiercer, Death's Harp, The Blood Thorn, Seeing Stars…) ahora cuentan en el cálculo.
+- Precios: elige la liga y, si la que tenías ya terminó, pasa sola a la actual. El precio puesto a mano es de cada liga. Pulsando un objeto se abre la web de comercio oficial con la búsqueda ya rellena.
+- El total distingue lo confirmado de lo que es solo una estimación de crafteo.
+- Solo se puede abrir una vez: abrirlo de nuevo trae al frente la ventana que ya tienes, y una segunda pestaña o ventana lo avisa.
+
 ## 1.6.1
 
 - Abrir el programa varias veces ya no abre varias ventanas: trae al frente la que tienes.

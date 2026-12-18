@@ -80,6 +80,18 @@ for ref,x in en.items():
 # combinaciones: «frase base» + condición conocida, tomadas de las propias traducciones del juego
 COND={'while holding a Shield':'mientras sostienes un escudo','while moving':'mientras te mueves','while stationary':'mientras estás inmóvil','while Surrounded':'mientras estás rodeado','while Shapeshifted':'mientras estás transformado','while Leeching':'mientras absorbes','while Bleeding':'mientras sangras','while on Low Life':'mientras tienes poca vida','while on Full Life':'mientras tienes la vida completa','while Dual Wielding':'mientras llevas un arma en cada mano','if you have been Hit Recently':'si has recibido un golpe recientemente',"if you haven't been Hit Recently":'si no has recibido ningún golpe recientemente','if you have Killed Recently':'si has matado recientemente',"if you haven't been Stunned Recently":'si no te han aturdido recientemente',"if you've dealt a Critical Hit Recently":'si has infligido un golpe crítico recientemente'}
 json.dump({'c':COND,'n':names,'s':T},open(D+'/es.json','w'),ensure_ascii=False,separators=(',',':'))
+# identificadores de la web de comercio oficial, para abrir búsquedas ya rellenas
+TR={}
+for l in open(R+'en/stats.ndjson'):
+    if not l.strip(): continue
+    x=json.loads(l)
+    for y in x.get('stats') or [x]:
+        e=((y.get('trade') or {}).get('ids') or {}).get('explicit')
+        if not e: continue
+        for m in y['matchers']:
+            if 'value' in m: continue
+            TR.setdefault(m['string'].replace('\n',' ').lower(),('-' if m.get('negate') else '')+e[0].split('stat_')[1])
+json.dump(TR,open(D+'/comercio.json','w'),ensure_ascii=False,separators=(',',':'))
 # bases que la fuente de iconos aún no tiene: se guarda con «~» la imagen de un único de esa misma base
 for n,(b,u) in json.load(open(os.path.dirname(os.path.abspath(__file__))+'/iconos_unicos.json')).items():
     u='https://web.poecdn.com/gen/image/'+u; icons.setdefault(n,u)

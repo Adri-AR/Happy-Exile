@@ -38,7 +38,7 @@ let W, n = 0; const wait = {}, cache = new Map();
 function ask(m) { if (!W) { W = new Worker('crafteo-worker.js', { type: 'module' }); W.postMessage({ t: 'data', data: D.crafteo, weights: D.pesos }); W.onmessage = e => { const f = wait[e.data.id]; delete wait[e.data.id]; f?.(e.data); }; } return new Promise(ok => { const id = ++n; wait[id] = ok; W.postMessage({ ...m, id }); }); }
 /** Precio aproximado de un objeto raro o mágico, en divinos: lo que costaría craftear algo parecido. */
 export function estimar(item) {
-  const k = S.prices.time + '|' + item.base + '|' + item.ilvl + '|' + item.lines.map(l => l.t).join('|'); if (cache.has(k)) return cache.get(k);
+  const k = S.prices.league + S.prices.time + '|' + item.base + '|' + item.ilvl + '|' + item.lines.map(l => l.t).join('|'); if (cache.has(k)) return cache.get(k);
   const p = (async () => {
     const RE = S.prices.exalted, base = D.crafteo.bases.find(b => b.n === item.base); if (!base) return null;
     const ctx = C.makeContext(D.crafteo, D.pesos, base, item.ilvl || 82), { mods } = reconocer(ctx, item.lines), K = claves(ctx, mods); if (!K.length) return { v: 1 / RE, lo: 1 / RE, hi: 1 / RE, n: 0 };

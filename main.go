@@ -36,7 +36,7 @@ var version = "0.0.0"
 
 const addr = "127.0.0.1:47615"
 
-//go:embed web datos/arbol.json datos/crafteo.json datos/es.json datos/iconos.json datos/arte.json
+//go:embed web datos/arbol.json datos/crafteo.json datos/es.json datos/iconos.json datos/arte.json datos/comercio.json
 var content embed.FS
 
 //go:embed motor.zip
@@ -733,7 +733,7 @@ func routes() http.Handler {
 			Id   string `json:"id"`
 			Name string `json:"name"`
 		}
-		if err != nil || json.Unmarshal(b, &l) != nil {
+		if err != nil || json.Unmarshal(b, &l) != nil || len(l) == 0 {
 			fail(w, "red")
 			return
 		}
@@ -881,14 +881,26 @@ func main() {
 		os.Exit(1)
 	}
 	u := "http://" + addr + "/"
-	// primero el puerto: si ya hay uno abierto, no se tocan sus archivos
-	l, err := listen(updated)
-	if err != nil {
-		// ya hay un Happy Exile: se trae su ventana al frente en vez de abrir otra
+	// ya hay un Happy Exile: se trae su ventana al frente en vez de abrir otra
+	avisa := func() bool {
 		q, _ := http.NewRequest("POST", u+"api/otra", strings.NewReader("{}"))
 		q.Header.Set("X-Happy", "1")
-		if r, e := (&http.Client{Timeout: 90 * time.Second}).Do(q); e == nil && r.StatusCode == 200 {
-			focusWindow()
+		r, e := (&http.Client{Timeout: 90 * time.Second}).Do(q)
+		if e == nil {
+			r.Body.Close()
+		}
+		focusWindow()
+		return e == nil && r.StatusCode == 200
+	}
+	// tras una actualización el programa anterior aún no ha soltado el nombre, por eso no se mira
+	if libre := soloUna(); !updated && !libre {
+		avisa() // aunque aún esté arrancando, no se abre otro
+		return
+	}
+	// y además el puerto: si ya hay uno abierto, no se tocan sus archivos
+	l, err := listen(updated)
+	if err != nil {
+		if avisa() {
 			return
 		}
 		alert("Happy Exile no puede abrirse porque otro programa usa su puerto (" + addr + ").")
