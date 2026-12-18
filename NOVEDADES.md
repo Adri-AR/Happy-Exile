@@ -1,5 +1,12 @@
 # Novedades
 
+## 1.8.2
+
+- Consejos va más rápido: se calcula por partes (ves cada parte en cuanto está), se recuerda si vuelves sin haber cambiado nada, y se adelanta solo cuando dejas la build quieta un momento.
+- Cada cambio en la build tarda menos: el motor ya no dibuja por dentro el árbol de pasivas, que no se ve.
+- Versión web: arranca alrededor de un 20 % más rápido y enseña una ventanita con el progreso de la carga.
+- Versión web: la primera vez guarda en el navegador el motor ya preparado (unos 70 MB, se borra solo al actualizar); las siguientes visitas está listo en menos de 2 segundos en vez de 4-5.
+
 ## 1.8.1
 
 - Precio: ahora se ve en grande el precio aproximado de toda la build y, en pequeño, lo que está asegurado con precio de mercado. Los objetos sin precio exacto se estiman por los más parecidos, así que ya no queda ninguno vacío.

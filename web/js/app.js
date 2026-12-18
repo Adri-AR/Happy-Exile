@@ -8,7 +8,7 @@ import { comparar } from './comparar.js';
 import { precio, renovar, selLiga } from './precio.js';
 import { crafteo } from './crafteo.js';
 import { graficos } from './graficos.js';
-import { consejos, consejoDelDia } from './consejos.js';
+import { consejos, consejoDelDia, calcula as calculaConsejos } from './consejos.js';
 import { ic, gema, claseUrl } from './visual.js';
 
 const VIEWS = {
@@ -63,7 +63,7 @@ function drawPulse() {
 /* ---------------------------------------------------------------- inicio */
 export async function openXml(xml, name, slot) {
   if (slot === 'b') { S.other = await eng('load', { xml }, 'b'); S.otherName = name || L('Otra build', 'Other build'); return S.other; }
-  S.b = await eng('load', { xml }); S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
+  S.b = await eng('load', { xml }); S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
 }
 export async function openCode(code, slot, name) { const { xml } = await api('decode', { code }); return openXml(xml, name, slot); }
 export function ayudaCodigo() {
@@ -115,7 +115,7 @@ function nueva() {
   const lv = h('input', { type: 'number', min: 1, max: 100, value: 1, style: 'width:90px' });
   dialog(L('Crear una build', 'Create a build'), h('div.col', h('h3', L('Tu clase', 'Your class')), classPicker(st), h('label.fila', L('Nivel del personaje', 'Character level'), lv), h('h3', L('Tu habilidad principal', 'Your main skill')), sel, buscaGema(g => !g.support, g => { st.gem = g; fill(sel, h('b', N(g.name)), ' ', h('span.tenue', g.desc || '')); })), {
     big: true, buttons: [{ t: L('Crear', 'Create'), pri: true, do: async () => {
-      try { S.b = await eng('new', { classId: st.classId, ascId: st.ascId, level: +lv.value || 1 }); if (st.gem) S.b = await eng('skill', { action: 'addGroup', gem: st.gem.id }); S.prev = null; S.name = ''; S.view = 'resumen'; view = null; refresh(); } catch (e) { fail(e); return false; }
+      try { S.b = await eng('new', { classId: st.classId, ascId: st.ascId, level: +lv.value || 1 }); if (st.gem) S.b = await eng('skill', { action: 'addGroup', gem: st.gem.id }); S.rev = (S.rev || 0) + 1; S.prev = null; S.name = ''; S.view = 'resumen'; view = null; refresh(); } catch (e) { fail(e); return false; }
     } }] });
 }
 function personaje() {
@@ -205,10 +205,38 @@ async function soloUna() {
     const { manual, objetos, ...rest } = s.s; try { S.objetos = JSON.parse(objetos || '[]'); } catch { } Object.assign(cfg, rest); tema(cfg.tema); try { S.manual = JSON.parse(manual || '{}'); } catch { } [D.arbol, D.crafteo, D.es, D.iconos, D.pesos, D.arte] = d; D.habs = new Set(D.arte.hab);
     D.baseSet = new Set(D.crafteo.bases.map(b => b.n).concat(Object.keys(D.iconos).filter(k => / (Charm|Flask)$/.test(k)))); D.nodo = new Map(D.arbol.nodes.map(n => [n.i, n]));
     document.documentElement.lang = cfg.lang;
-    if (WEB) { addEventListener('motor-estado', e => { let b = $('.motorestado'); if (!e.detail) { b?.remove(); return; } if (!b) { b = h('div.motorestado', { role: 'status' }); document.body.append(b); } b.textContent = L('Preparando el motor de cálculo… Solo tarda la primera vez.', 'Preparing the calculation engine… Only slow the first time.'); }); eng('ping').catch(() => { }); }
+    if (WEB) { cargaMotor(); eng('ping').catch(() => { }); }
     inicio(); if (s.brusco && !s.grafica && cfg.grafica !== 'no') dialog(L('La última vez se cerró de golpe', 'It closed abruptly last time'), h('div', h('p', L('Por si ha sido cosa de la tarjeta gráfica, esta vez he abierto la ventana sin usarla. El árbol de pasivas puede ir algo más lento.', 'In case it was the graphics card, this time I opened the window without it. The passive tree may be a bit slower.')), h('p.tenue', L('Si solo apagaste el PC con el programa abierto, no pasa nada.', 'If you just shut down the PC with the program open, never mind.'))), { buttons: [{ t: L('Dejarlo así siempre', 'Keep it this way'), pri: true, do: () => { cfg.grafica = 'no'; saveCfg(); } }] }); if (cfg.avisa !== 'no') miraVersion(); else S.act = { version: s.version };
   } catch (e) { fill($('#app'), h('p.carga', errText(e))); }
 })();
 
+/** Ventanita con el progreso de la carga del motor (solo en la versión web). */
+function cargaMotor() {
+  const F = { inicio: ['Comprobando el motor', 'Checking the engine'], baja: ['Descargando el motor de cálculo', 'Downloading the calculation engine'], abre: ['Abriendo los archivos del motor', 'Opening the engine files'], main: ['Cargando el motor de Path of Building', 'Loading the Path of Building engine'], arbol: ['Preparando el árbol de pasivas', 'Preparing the passive tree'], unicos: ['Leyendo los objetos únicos', 'Reading unique items'], raros: ['Leyendo los objetos raros', 'Reading rare items'], fin: ['Últimos ajustes', 'Final touches'], restaura: ['Recuperando el motor guardado', 'Restoring the saved engine'], listo: ['Listo', 'Ready'], fallo: ['No se ha podido preparar el motor. Prueba a recargar la página.', 'The engine could not be prepared. Try reloading the page.'] };
+  // hasta dónde puede avanzar la barra sola mientras dura cada fase (fracción del arranque)
+  const HASTA = { main: 0.21, arbol: 0.43, unicos: 0.80, raros: 0.89, fin: 1 };
+  const E = {}; let caja = null, reloj = null;
+  const pinta = () => {
+    const vivos = Object.entries(E);
+    if (!vivos.length) { caja?.remove(); caja = null; clearInterval(reloj); reloj = null; return; }
+    if (!caja) { caja = h('div.motorcarga', { role: 'status', 'aria-live': 'polite' }); document.body.append(caja); }
+    fill(caja, vivos.map(([slot, e]) => h('div', h('b', slot === 'a' ? L('Preparando el motor de cálculo', 'Preparing the calculation engine') : L('Preparando el motor de la otra build', 'Preparing the engine for the other build')),
+      h('div.cargabarra', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(e.ver * 100) }, h('i', { style: `width:${(e.ver * 100).toFixed(1)}%` })),
+      h('small', e.fase === 'fallo' ? L(...F.fallo) : [L(...(F[e.fase] || F.inicio)), e.fase === 'baja' && e.de ? ` · ${nf(e.mb, 1)} ${L('de', 'of')} ${nf(e.de, 1)} MB` : '', ` · ${Math.round(e.ver * 100)} %`]),
+      e.fase === 'baja' ? h('small.tenue', L('Solo se descarga la primera vez; después tarda unos segundos.', 'Only downloaded the first time; after that it takes a few seconds.')) : null)));
+  };
+  addEventListener('motor-progreso', ev => {
+    const d = ev.detail, e = E[d.slot] ||= { ver: 0 };
+    Object.assign(e, d); e.meta = HASTA[d.fase] != null ? (d.base ?? 0) + (1 - (d.base ?? 0)) * HASTA[d.fase] : d.p;
+    if (d.p > e.ver) e.ver = d.p;
+    if (d.fase === 'listo') { e.ver = 1; pinta(); setTimeout(() => { if (E[d.slot]?.fase === 'listo') { delete E[d.slot]; pinta(); } }, 700); return; }
+    if (d.fase === 'fallo') setTimeout(() => { if (E[d.slot]?.fase === 'fallo') { delete E[d.slot]; pinta(); } }, 8000);
+    pinta();
+    // la barra avanza poco a poco mientras el motor trabaja, sin pasar de lo que suele durar esa fase
+    reloj ||= setInterval(() => { for (const x of Object.values(E)) if (x.fase !== 'listo' && x.fase !== 'fallo' && x.ver < x.meta - 0.01) x.ver += (x.meta - 0.01 - x.ver) * 0.05; pinta(); }, 120);
+  });
+}
 setInterval(() => { if (!document.hidden) renovar(); }, 600000);
+// Cuando la build lleva un rato quieta, se adelantan los cálculos de Consejos para que al abrirlos ya estén.
+{ let visto = NaN, desde = 0; setInterval(() => { if (!S.b || document.hidden) return; if (S.rev !== visto) { visto = S.rev; desde = Date.now(); return; } if (!S.busy && Date.now() - desde > 2500) calculaConsejos().catch(() => { }); }, 1000); }
 setInterval(() => { if (cfg.avisa !== 'no' && !S.act?.off && !S.act?.new) miraVersion(); }, 6 * 3600000);

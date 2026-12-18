@@ -165,4 +165,9 @@ dialog{background:var(--mesa);color:inherit;border:1px solid var(--alto);border-
 
 .dentro{margin-top:14px;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--hondo) 55%,transparent)}.dentro .apoyos{margin-top:8px}.dentro h3{margin:0}
 
-.motorestado{position:fixed;right:18px;bottom:64px;z-index:50;background:var(--alto);color:var(--papel);border:1px solid var(--borde);border-radius:10px;padding:10px 14px;font-size:15px;box-shadow:0 6px 20px #0006;max-width:320px}
+.motorcarga{position:fixed;right:18px;bottom:64px;z-index:50;background:var(--alto);color:var(--papel);border:1px solid var(--borde);border-radius:10px;padding:12px 16px;font-size:15px;box-shadow:0 6px 20px #0006;width:min(340px,calc(100vw - 36px));display:grid;gap:12px}
+.motorcarga>div{display:grid;gap:6px}
+.motorcarga small{font-size:13px}
+.motorcarga .cargabarra{height:8px;border-radius:4px;background:var(--borde);overflow:hidden}
+.motorcarga .cargabarra i{display:block;height:100%;background:var(--farol);border-radius:4px;transition:width .12s linear}
+@media (prefers-reduced-motion:reduce){.motorcarga .cargabarra i{transition:none}}

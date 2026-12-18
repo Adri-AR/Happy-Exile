@@ -25,6 +25,16 @@ local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
 
 main = main or __mainObject__.main
 main.defaultItemQuality = 0 -- un objeto pegado del juego sin calidad no tiene calidad
+-- Sin pantalla no hace falta dibujar el árbol de pasivas en cada fotograma (era una parte notable de cada cambio):
+-- se deja abierta la pestaña de notas, que no calcula nada. Los resultados son idénticos.
+do
+	local init = build.Init
+	build.Init = function(self, ...) local r = { init(self, ...) }; self.viewMode = "NOTES"; return unpack(r) end
+	build.viewMode = "NOTES"
+end
+-- Para repartir un cálculo largo en trozos (part de parts) y que la interfaz no espere mucho a cada uno
+local function enTrozo(p, i) return not p.parts or (i - 1) % p.parts == (p.part or 0) end
+local function ordenadas(t) local k = {}; for id in pairs(t) do k[#k + 1] = id end; table.sort(k, function(a, b) return tostring(a) < tostring(b) end); return k end
 local H, undo, redo = {}, {}, {}
 
 ------------------------------------------------------------------ líneas que el motor no lee
@@ -360,8 +370,9 @@ function H.suggestNodes(p)
 	local res, best = arr {}, {}
 	local f, b = build.calcsTab:GetMiscCalculator()
 	local bd, be = dpsOf(b), b.TotalEHP or 1
-	for id, n in pairs(build.spec.nodes) do
-		if not n.alloc and n.path and (n.type == "Notable" or n.type == "Keystone") and (n.pathDist or 99) <= max and (n.ascendancyName == nil or p.asc) and n.modKey ~= "" then
+	for i, id in ipairs(ordenadas(build.spec.nodes)) do
+		local n = build.spec.nodes[id]
+		if enTrozo(p, i) and not n.alloc and n.path and (n.type == "Notable" or n.type == "Keystone") and (n.pathDist or 99) <= max and (n.ascendancyName == nil or p.asc) and n.modKey ~= "" then
 			local set = {}
 			for _, d in ipairs(n.path) do set[d] = true end
 			local o = f({ addNodes = set }, true)
@@ -567,9 +578,10 @@ function H.suggestSupports(p)
 	local have, res = {}, arr {}
 	for _, x in ipairs(g.gemList) do have[x.nameSpec] = true end
 	do
-		for id, gem in pairs(data.gems) do
+		for i, id in ipairs(ordenadas(data.gems)) do
+			local gem = data.gems[id]
 			local e = gem.grantedEffect
-			if e and e.support and not have[gem.name] and not gem.uniqueTriggered and (gem.Tier or 1) > 0 and not (gem.isLineage and not p.lineage) and calcLib.canGrantedEffectSupportActiveSkill(e, skill) then
+			if enTrozo(p, i) and e and e.support and not have[gem.name] and not gem.uniqueTriggered and (gem.Tier or 1) > 0 and not (gem.isLineage and not p.lineage) and calcLib.canGrantedEffectSupportActiveSkill(e, skill) then
 				local inst = newGem(id)
 				local idx = p.replace or (#g.gemList + 1)
 				local prev = g.gemList[idx]

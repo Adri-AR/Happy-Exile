@@ -85,14 +85,14 @@ const motores = {};
 class Motor {
   constructor(slot) { this.slot = slot; this.n = 0; this.pend = new Map(); this.xml = ''; this.arranca(); }
   arranca() {
-    this.w = new Worker('motor-worker.js', { type: 'module' });
+    this.w = new Worker('motor-worker.js', { type: 'module', name: this.slot });
     this.listo = new Promise((ok, no) => { this.ok = ok; this.no = no; });
     this.listo.catch(() => { });
     this.w.onmessage = ev => {
       const m = ev.data;
-      if (m.estado) { dispatchEvent(new CustomEvent('motor-estado', { detail: m.estado })); return; }
-      if (m.listo) { dispatchEvent(new CustomEvent('motor-estado', { detail: '' })); this.ok(); return; }
-      if (m.fallo && m.id == null) { this.no(new Error('motor')); return; }
+      if (m.progreso) { dispatchEvent(new CustomEvent('motor-progreso', { detail: { slot: this.slot, ...m.progreso } })); return; }
+      if (m.listo) { this.ok(); return; }
+      if (m.fallo && m.id == null) { dispatchEvent(new CustomEvent('motor-progreso', { detail: { slot: this.slot, fase: 'fallo', p: 0 } })); this.no(new Error('motor')); return; }
       const q = this.pend.get(m.id); if (!q) return; this.pend.delete(m.id);
       m.fallo ? q.no(new Error(m.fallo)) : q.ok(m.out);
     };

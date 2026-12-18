@@ -17,8 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: bash tools/traer_pob.sh pob2
-      - run: python3 tools/construir_web.py pob2 _site "https://raw.githubusercontent.com/${{ github.repository }}/precios/"
+      - name: Path of Building y LuaJIT (para la caché de modificadores, que acelera el arranque)
+        run: |
+          EXT=$PWD/ext bash tools/preparar_ext.sh pob2 luajit luautf8
+          make -s -C ext/luajit -j2
+          gcc -O2 -shared -fPIC -Iext/luajit/src ext/luautf8/lutf8lib.c -o ext/pob2/src/lua-utf8.so
+      - run: HE_LUAJIT=ext/luajit/src/luajit python3 tools/construir_web.py ext/pob2 _site "https://raw.githubusercontent.com/${{ github.repository }}/precios/"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
