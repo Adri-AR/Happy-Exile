@@ -91,7 +91,7 @@ export async function openXml(xml, name, slot) {
   cargando(true);
   try {
     if (slot === 'b') { S.other = await eng('load', { xml }, 'b'); S.otherName = name || L('Otra build', 'Other build'); return S.other; }
-    S.b = await eng('load', { xml }); pila.length = 0; S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
+    S.b = await eng('load', { xml }); pila.length = 0; pila.push('@inicio'); S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
   } finally { cargando(false); }
 }
 export async function openCode(code, slot, name) { cargando(true); try { const { xml } = await api('decode', { code }); return await openXml(xml, name, slot); } finally { cargando(false); } }
@@ -126,10 +126,11 @@ const esObjeto = t => /^(Item Class|Clase de objeto|Rarity|Rareza):/mi.test(t);
 async function abrePegado(txt, er) {
   const t = txt.trim(); if (!t) { er.textContent = L('Pega primero un código o un objeto.', 'Paste a code or an item first.'); return; }
   er.textContent = '';
-  if (esObjeto(t)) { S.view = 'crafteo'; S.arg = { raw: t }; view = null; refresh(); return; }
+  if (esObjeto(t)) { pila.length = 0; pila.push('@inicio'); S.view = 'crafteo'; S.arg = { raw: t }; view = null; refresh(); return; }
   try { await openCode(t); } catch (e) { er.textContent = errText(e); }
 }
 async function inicio() {
+  pila.length = 0;
   if (S.b) anotaBuild();
   const d = $('#app'), T = consejoDelDia(), rec = leeJ('recBuilds', {}), objs = leeJ('recObjs', []);
   const verEl = h('span'); api('settings').then(r => { verEl.textContent = 'Happy Exile ' + r.version; }).catch(() => { });
@@ -139,8 +140,8 @@ async function inicio() {
   const abrir = async (b, src) => { cargando(true); try { const { xml } = await api('open', { path: b.path, src }); await openXml(xml, b.name); S.mine = !src; anotaBuild(); } catch (e) { fail(e); } finally { cargando(false); } };
   const asc = b => b.asc && b.asc !== 'None' ? b.asc : b.class;
   const crafteoBox = h('div.hm-craft', h('div.hm-crin', h('span.hm-et.hm-etc', L('Crafteo', 'Crafting')), h('h2.hm-h', L('¿Te ha caído algo?', 'Did something drop?')), h('p.tenue', L('Pégalo y te digo qué orbes usar, con qué probabilidad y cuánto te costará. O fabrica uno desde cero.', 'Paste it and I tell you which orbs to use, the odds and the cost. Or make one from scratch.')),
-      h('div.fila', { style: 'margin-top:14px;flex-wrap:wrap' }, h('button.pri', { onclick: () => { S.view = 'crafteo'; S.arg = null; view = null; refresh(); } }, L('Pegar un objeto', 'Paste an item')), h('button', { onclick: () => { S.view = 'crafteo'; S.arg = { nueva: true }; view = null; refresh(); } }, L('Fabricar desde una base', 'Make one from a base')))),
-    objs.length ? h('div.hm-crobj', h('small.tenue', L('Lo último que miraste', 'What you looked at last')), objs.slice(0, 3).map(o => h('button.hm-ob', { onclick: () => { S.view = 'crafteo'; S.arg = { raw: o.raw }; view = null; refresh(); } }, h('span.hm-obi', icon(o.base) || ic('crafteo', 24)), h('span.hm-obt', h('b', { class: o.r || 'RARE' }, o.name), h('small.tenue', hace(o.t))), h('span.hm-obp', h('b', o.p || ''), h('small.tenue', o.c || ''))))) : null);
+      h('div.fila', { style: 'margin-top:14px;flex-wrap:wrap' }, h('button.pri', { onclick: () => { pila.length = 0; pila.push('@inicio'); S.view = 'crafteo'; S.arg = null; view = null; refresh(); } }, L('Pegar un objeto', 'Paste an item')), h('button', { onclick: () => { pila.length = 0; pila.push('@inicio'); S.view = 'crafteo'; S.arg = { nueva: true }; view = null; refresh(); } }, L('Fabricar desde una base', 'Make one from a base')))),
+    objs.length ? h('div.hm-crobj', h('small.tenue', L('Lo último que miraste', 'What you looked at last')), objs.slice(0, 3).map(o => h('button.hm-ob', { onclick: () => { pila.length = 0; pila.push('@inicio'); S.view = 'crafteo'; S.arg = { raw: o.raw }; view = null; refresh(); } }, h('span.hm-obi', icon(o.base) || ic('crafteo', 24)), h('span.hm-obt', h('b', { class: o.r || 'RARE' }, o.name), h('small.tenue', hace(o.t))), h('span.hm-obp', h('b', o.p || ''), h('small.tenue', o.c || ''))))) : null);
   fill(d, h('div.vista.portada', { style: 'height:100%' }, h('div.hm',
     h('div.hm-cab', h('img', { src: 'img/logo.webp', alt: '' }), h('b', 'Happy Exile'), h('span', { style: 'flex:1' }), estado, S.b ? h('button', { onclick: () => { view = null; refresh(); } }, L('Volver a mi build', 'Back to my build')) : null, h('button', { onclick: ajustes }, L('Ajustes', 'Settings'))),
     h('div.hm-top', heroBox, crafteoBox),
@@ -273,8 +274,8 @@ if (WEB) {
     if (dl) dl.close();
     else if (navEl?.classList.contains('abierto')) navEl.classList.remove('abierto');
     else if (view?.atras?.()) { /* la sección vuelve a su paso anterior */ }
-    else if ($('.marco') && pila.length) go(pila.pop(), null, true);
-    else if ($('.marco') && S.b) { pila.length = 0; inicio(); }
+    else if ($('.marco') && pila.length) { const v = pila.pop(); if (v === '@inicio') inicio(); else go(v, null, true); }
+    else if ($('.marco')) inicio();
     else hecho = false;
     if (hecho) history.pushState({ he: 1 }, ''); else history.back();
   });

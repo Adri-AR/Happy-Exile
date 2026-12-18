@@ -16,10 +16,10 @@ function ask(m) {
   return new Promise((ok, no) => { const id = ++wid; waiting[id] = r => r.t === 'err' ? no(new Error(r.e)) : ok(r); W.postMessage({ ...m, id }); });
 }
 // Indicador de espera: círculo, tiempo transcurrido y fase del cálculo
-const FASES = { explora: ['Explorando las jugadas posibles…', 'Exploring the possible moves…'], barata: ['Buscando la ruta más barata…', 'Finding the cheapest route…'], prob: ['Calculando la probabilidad…', 'Working out the odds…'], sim: ['Comprobando con simulaciones…', 'Checking with simulations…'] };
+const FASES = { explora: ['Explorando las jugadas posibles…', 'Exploring the possible moves…'], barata: ['Buscando la ruta más barata…', 'Finding the cheapest route…'], prob: ['Calculando la probabilidad…', 'Working out the odds…'], sim: ['Búsqueda ya hecha: comprobando con simulaciones…', 'Search already done: checking with simulations…'] };
 let fase = null, t0 = 0, tic = 0;
 function progreso(m) { fase = m.f; document.querySelectorAll('.cffase').forEach(e => { e.textContent = L(...FASES[fase]); }); }
-function empiezaEspera() { fase = 'explora'; t0 = Date.now(); clearInterval(tic); tic = setInterval(() => { const q = document.querySelectorAll('.cftiempo'); if (!q.length && !st.solving) return clearInterval(tic); const s = Math.round((Date.now() - t0) / 1000); q.forEach(e => { e.textContent = s + ' s'; }); }, 500); }
+function empiezaEspera(reusa) { fase = reusa ? 'sim' : 'explora'; t0 = Date.now(); clearInterval(tic); tic = setInterval(() => { const q = document.querySelectorAll('.cftiempo'); if (!q.length && !st.solving) return clearInterval(tic); const s = Math.round((Date.now() - t0) / 1000); q.forEach(e => { e.textContent = s + ' s'; }); }, 500); }
 const espera = (titulo, grande) => h('div.cfespera', { role: 'status', 'aria-live': 'polite' }, h('div.cfesp1', h('i.girando'), h(grande ? 'div.cfbig.tenue' : 'h2', titulo), h('span.cftiempo.tenue', Math.round((Date.now() - t0) / 1000) + ' s')), h('div.cfbarra', h('i')), h('p.cffase', L(...FASES[fase || 'explora'])), h('p.tenue.mini', L('Con cinco o seis modificadores puede tardar un poco. Puedes seguir mirando: se actualizará solo.', 'With five or six modifiers it can take a while. Keep looking around: it will update by itself.')));
 const ctxOf = () => C.makeContext(D.crafteo, D.pesos, st.base, st.ilvl);
 const BANS = [['Omen', 'Augurios', 'Omens'], ['Perfect', 'Orbes y esencias perfectos', 'Perfect orbs and essences'], ['Essence', 'Esencias', 'Essences'], ['Annulment', 'Anulación', 'Annulment'], ['Fracturing', 'Fractura', 'Fracturing']];
@@ -77,13 +77,29 @@ export function crafteo(root, arg) {
   recalc(); if (!S.prices) cargarPrecios().then(() => { if (S.view === 'crafteo') { draw(); if (st.caido) analiza(); else if (st.res || st.solving) solve(); } }).catch(() => { st.noPrice = true; if (S.view === 'crafteo') draw(); });
   const vivos = () => st.targets.filter(t => !t.off);
   const full = side => vivos().filter(t => t.side === side).length >= (side === 'p' ? ctx.limP : ctx.limS);
+  const peticion = (prices, RE, light) => ({ t: 'solve', base: st.base, ilvl: st.ilvl, targets: vivos().map(t => ({ ids: idsT(t) })), prices, unknownPrice: RE ? RE / 4 : 1, basePrice: prices ? +st.basePrice || 0 : 1, start: st.start, restart: !st.start, ban: [...st.ban], uses: st.uses, light });
+  const precalcula = () => {
+    if (S.view !== 'crafteo' || st.paso !== 2 || st.solving || !st.res?.light) return;
+    const RE = S.prices?.exalted; let prices = null; if (RE) { prices = {}; for (const k in S.prices.items) prices[k] = S.prices.items[k].d * RE; }
+    const f = JSON.stringify(peticion(prices, RE, false));
+    ask(peticion(prices, RE, false)).then(r => { if (!r.light && !r.t?.startsWith('err') && f === JSON.stringify(peticion(prices, RE, false))) st.full = { f, r }; }).catch(() => { });
+  };
   const solve = async () => {
     if (!vivos().length) { st.res = null; return draw(); } if (st.solving) { st.again = true; return; }
     st.start = st.own && st.mode === 'mejorar' && !st.corrupted ? st.own : null; st.hecho = vivos().slice();
-    st.solving = true; st.res = null; empiezaEspera(); draw();
     const RE = S.prices?.exalted; let prices = null; if (RE) { prices = {}; for (const k in S.prices.items) prices[k] = S.prices.items[k].d * RE; }
-    try { const r = await ask({ t: 'solve', base: st.base, ilvl: st.ilvl, targets: vivos().map(t => ({ ids: idsT(t) })), prices, unknownPrice: RE ? RE / 4 : 1, basePrice: prices ? +st.basePrice || 0 : 1, start: st.start, restart: !st.start, ban: [...st.ban], uses: st.uses, light: st.paso < 3 }); st.res = r; st.item = st.start ? { r: st.start.r, mods: st.start.mods.map(m => ({ ...m })) } : { r: 0, mods: [] }; st.log = []; st.spent = {}; st.advice = null; } catch (e) { fail(e); }
+    // Si la búsqueda es la misma que la última calculada entera, se aprovecha tal cual (pasar del paso 2 al 3 y volver no recalcula)
+    const firma = JSON.stringify(peticion(prices, RE, false));
+    if (st.full?.f === firma) {
+      const era = st.res; st.res = st.full.r;
+      if (!era || !st.item) { st.item = st.start ? { r: st.start.r, mods: st.start.mods.map(m => ({ ...m })) } : { r: 0, mods: [] }; st.log = []; st.spent = {}; st.advice = null; }
+      if (S.view === 'crafteo' && st.paso !== 1) draw(); return;
+    }
+    const reusa = st.paso >= 3 && !!st.res?.light; // viene del paso 2: la búsqueda ya está hecha, solo faltan las simulaciones
+    st.solving = true; st.res = null; empiezaEspera(reusa); draw();
+    try { const r = await ask(peticion(prices, RE, st.paso < 3)); if (!r.light) st.full = { f: firma, r }; st.res = r; st.item = st.start ? { r: st.start.r, mods: st.start.mods.map(m => ({ ...m })) } : { r: 0, mods: [] }; st.log = []; st.spent = {}; st.advice = null; } catch (e) { fail(e); }
     st.solving = false; if (st.again) { st.again = false; return solve(); }
+    if (st.res?.light) setTimeout(precalcula, 300); // en el paso 2 se va adelantando el paso 3 mientras lo miras
     const r = st.res; if (st.pegRaw && r) anotaObjeto({ raw: st.pegRaw, p: r.done ? L('ya está', 'done') : r.impossible ? '—' : r.likely.p >= .5 ? pct(r.likely.p, 0) : r.likely.p > 0 ? L(`1 de cada ${nf(1 / r.likely.p, 0)}`, `1 in ${nf(1 / r.likely.p, 0)}`) : '—', c: !r.done && !r.impossible && S.prices ? fmt(r.cheap.cost / S.prices.exalted) : '' });
     if (S.view === 'crafteo' && st.paso !== 1) draw(); // en el paso 1 no se redibuja: se borraría lo que se esté pegando
   };

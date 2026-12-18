@@ -1,5 +1,12 @@
 # Novedades
 
+## 1.0.1
+
+- El crafteo reutiliza la búsqueda mientras no la cambies: pasar del paso 2 al 3 y volver ya no recalcula, y el paso 3 se va adelantando mientras miras el 2.
+- El botón «atrás» (en la web y el móvil) vuelve a la portada desde Crafteo y desde cualquier sección.
+- La espera del crafteo muestra el tiempo y en qué fase va.
+- Si pegabas un objeto mientras terminaba un cálculo, el texto podía borrarse; arreglado.
+
 ## 1.0.0
 
 - Happy Exile pasa a ser la versión 1.0.
