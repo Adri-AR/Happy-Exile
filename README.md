@@ -23,6 +23,10 @@ cuántos golpes aguantas y qué arreglar antes.
 
 ## Descargar
 
+> [!TIP]
+> **¿Sin instalar nada?** Prueba la **versión web**, que funciona en el navegador (Chrome, Edge, Firefox): `https://adri-ar.github.io/Happy-Exile/`.
+> Es gratis y los cálculos se hacen en tu propio navegador. Tus builds se guardan en él; usa «Compartir» para tener una copia.
+
 | | Archivo | Para quién |
 |:-:|---|---|
 | 🪄 | [**Instalador**](../../releases/latest) (`…-instalador.exe`) | Lo más cómodo. Crea accesos directos y no pide permisos de administrador |
@@ -153,6 +157,8 @@ node tools/probar_crafteo.mjs
 2. Añade un apartado con ese número en `NOVEDADES.md`: es lo que verá la gente en el aviso.
 3. Súbelo a `main`. GitHub compila, crea la versión y todos los Happy Exile avisan de que existe.
 
+
+**Versión web.** `tools/construir_web.py` traduce el motor de Path of Building 2 a Lua 5.2 y lo empaqueta con un intérprete en WebAssembly (`motor_wasm/`, se recompila con `tools/compilar_wasm.sh` solo si cambia el intérprete). `web.yml` la publica en GitHub Pages (una vez: Settings → Pages → Source: GitHub Actions), `precios.yml` baja los precios de poe.ninja cada hora a la rama `precios` y `motor.yml` comprueba cada día si Path of Building 2 ha cambiado.
 </details>
 
 ## Créditos y licencias

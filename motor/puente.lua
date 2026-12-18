@@ -58,7 +58,29 @@ do
 	end
 end
 
+local hookRage
+local rageHooked
+hookRage = function()
+	if rageHooked then return end
+	local C = build.calcsTab.calcs
+	local orig = C.initEnv
+	C.initEnv = function(...)
+		local env, a, b, c = orig(...)
+		if env and env.player and env.player.activeSkillList then
+			for _, sk in ipairs(env.player.activeSkillList) do
+				for _, e in ipairs(sk.effectList or {}) do
+					if e.grantedEffect and e.grantedEffect.id == "SupportDeathsFuryPlayer" then
+						env.modDB:NewMod("Condition:CanGainRage", "FLAG", true, "Inner Rage"); break
+					end
+				end
+			end
+		end
+		return env, a, b, c
+	end
+	rageHooked = true
+end
 local function frame()
+	hookRage()
 	build.buildFlag = true
 	launch.promptMsg = nil
 	runCallback("OnFrame")
@@ -228,6 +250,7 @@ end
 local function xml() return build:SaveDB("code") end
 local cur
 local function mutate(f, ...)
+	hookRage()
 	local before = cur or xml()
 	local ok, err = pcall(f, ...)
 	if ok then ok, err = pcall(frame) end
@@ -242,6 +265,7 @@ local function mutate(f, ...)
 	return H.state()
 end
 local function load(x)
+	hookRage()
 	if not x or not x:find("<PathOfBuilding2") then
 		if x and x:find("<PathOfBuilding") then error("poe1", 0) end
 		error("codigo", 0)
@@ -956,9 +980,9 @@ H.ping = function() return { ok = true } end
 
 newBuild(); pcall(frame)
 io.stderr:write("LISTO\n")
-out:write('{"ready":true}\n'); out:flush()
 local hechos = 0
-for line in io.stdin:lines() do
+-- Atiende una petición (una línea JSON) y devuelve la respuesta (una línea JSON) y la petición.
+local function atender(line)
 	local q = json.decode(line)
 	local ok, res
 	if q and H[q.cmd] then ok, res = xpcall(function() return H[q.cmd](q.p or {}) end, function(e) if type(e) == "string" and e:find("%.lua:%d") then io.stderr:write(debug.traceback(e), "\n") end return e end)
@@ -968,8 +992,18 @@ for line in io.stdin:lines() do
 		local ok2, enc = pcall(json.encode, { ok = true, r = res })
 		s = ok2 and enc or json.encode({ ok = false, e = tostring(enc) })
 	else s = json.encode({ ok = false, e = tostring(res) }) end
-	out:write((s:gsub("[\r\n]", " ")), "\n"); out:flush()
-	-- la limpieza va después de contestar, para que no se note
+	return (s:gsub("[\r\n]", " ")), q
+end
+-- la limpieza va después de contestar, para que no se note
+local function limpiar(q)
 	hechos = hechos + 1
-	if hechos % 30 == 0 or q and (q.cmd == "load" or q.cmd == "guide") then s, res = nil, nil; collectgarbage("collect") end
+	if hechos % 30 == 0 or q and (q.cmd == "load" or q.cmd == "guide") then collectgarbage("collect") end
+end
+-- En el navegador no se puede esperar a una línea: el programa que aloja el motor llama a estas dos funciones.
+if HAPPY_REACTOR then HAPPY_ATENDER, HAPPY_LIMPIAR = atender, limpiar; return end
+out:write('{"ready":true}\n'); out:flush()
+for line in io.stdin:lines() do
+	local s, q = atender(line)
+	out:write(s, "\n"); out:flush()
+	limpiar(q)
 end

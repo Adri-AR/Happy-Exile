@@ -1,0 +1,44 @@
+# Cada día mira si Path of Building 2 ha cambiado su motor. Si es así: regenera los datos, los prueba
+# y, solo si todo pasa, publica una versión nueva (instalador, portable y web).
+# Si algo falla no se publica nada. Para que antes te pida revisión, crea la variable de repositorio
+# MOTOR_REVISAR con el valor «si» (Settings → Secrets and variables → Actions → Variables): entonces abre una propuesta (pull request) en vez de publicar.
+name: Motor
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency: motor
+jobs:
+  motor:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.2 build-essential gcc
+      - id: m
+        run: bash tools/actualizar_motor.sh
+      - name: Publicar o proponer
+        if: steps.m.outputs.cambio == 'si'
+        run: |
+          V=${{ steps.m.outputs.version }}
+          git config user.name "Happy Exile"; git config user.email "happyexile@localhost"
+          git add -A; git reset -q -- motor_wasm 2>/dev/null || true; git add -A
+          if [ "${{ vars.MOTOR_REVISAR }}" = "si" ]; then
+            git checkout -q -b "motor-$V"; git commit -q -m "Motor de PoB2 actualizado ($V)"
+            git push -q origin "motor-$V"
+            gh pr create --title "Motor de PoB2 actualizado ($V)" --body "Probado automáticamente. Al aceptarlo se publica la versión $V." --base main --head "motor-$V"
+          else
+            git commit -q -m "Motor de PoB2 actualizado ($V)"; git push -q origin HEAD:main
+            gh workflow run publicar.yml --ref main; gh workflow run web.yml --ref main
+          fi
+      - name: Mantener activa la tarea
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/motor.yml/enable" || true

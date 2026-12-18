@@ -28,7 +28,9 @@ export const S = { b: null, name: '', saved: null, prev: null, other: null, othe
 export const D = {};   // datos estáticos
 
 /* ---- llamadas ---- */
+export const WEB = globalThis.HE_WEB === true;
 async function post(path, body) {
+  if (WEB) return (await import('./local.js')).local(path, body);
   let r;
   try { r = await fetch('/api/' + path, { method: 'POST', headers: { 'X-Happy': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
   catch { throw new Error('servidor'); }

@@ -1,0 +1,33 @@
+# Publica la versión web (todo corre en el navegador) en GitHub Pages. Es gratis y pública.
+# Una sola vez: en el repositorio, Settings → Pages → Source: «GitHub Actions».
+name: Web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash tools/traer_pob.sh pob2
+      - run: python3 tools/construir_web.py pob2 _site "https://raw.githubusercontent.com/${{ github.repository }}/precios/"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.p.outputs.page_url }}
+    steps:
+      - id: p
+        uses: actions/deploy-pages@v4

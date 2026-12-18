@@ -5,7 +5,7 @@ import { reconocer, claves } from './objeto.js';
 const CAT = { Amulet: 'accessory.amulet', Belt: 'accessory.belt', Ring: 'accessory.ring', 'Body Armour': 'armour.chest', Boots: 'armour.boots', Gloves: 'armour.gloves', Helmet: 'armour.helmet', Quiver: 'armour.quiver', Focus: 'armour.focus', Shield: 'armour.shield', Jewel: 'jewel', Flask: 'flask', Charm: 'flask.charm',
   Bow: 'weapon.bow', Crossbow: 'weapon.crossbow', Dagger: 'weapon.dagger', Spear: 'weapon.spear', Wand: 'weapon.wand', Sceptre: 'weapon.sceptre', Staff: 'weapon.staff', Warstaff: 'weapon.warstaff', Talisman: 'weapon.talisman', 'One Hand Mace': 'weapon.onemace', 'Two Hand Mace': 'weapon.twomace', 'One Hand Sword': 'weapon.onesword', 'Two Hand Sword': 'weapon.twosword' };
 let T;
-const ids = async () => T ||= await fetch('/datos/comercio.json').then(r => r.json());
+const ids = async () => T ||= await fetch('datos/comercio.json').then(r => r.json());
 /** Convierte una línea del objeto en un filtro de la web: { id, value }. */
 export function filtro(tr, t, f) {
   for (const re of [/[+-]?\d+(?:\.\d+)?/g, /\d+(?:\.\d+)?/g]) {

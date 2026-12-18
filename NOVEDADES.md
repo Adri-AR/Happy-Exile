@@ -1,5 +1,13 @@
 # Novedades
 
+## 1.8.0
+
+- **Versión web**: Happy Exile funciona también en el navegador, sin descargar nada, gratis y para todo el mundo. Todo se calcula en tu propio navegador; las builds se guardan en él (usa «Compartir» para tener copia).
+- Los precios de la versión web se actualizan solos cada hora.
+- El motor de Path of Building 2 se revisa cada día y se actualiza solo cuando cambia de verdad.
+- La gema «Rabia interior» ya da Furia: aparece la casilla «Furia que mantienes» en Situación de combate.
+- En «Cantidades» ya puedes escribir el número a mano, y al bajar a 0 ya no salta al valor por defecto.
+
 ## 1.7.2
 
 - La ventana de apoyos se llama ahora «Gemas compatibles»: salen todas directamente, cada una con lo que sube o baja el daño a la derecha.

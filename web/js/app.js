@@ -1,4 +1,4 @@
-import { tema, TEMAS, fill, $, h, L, S, D, cfg, api, eng, toast, fail, nf, big, pct, dialog, N, className, errText, icon, deltas, gemDot } from './base.js';
+import { tema, TEMAS, fill, $, h, L, S, D, cfg, api, eng, WEB, toast, fail, nf, big, pct, dialog, N, className, errText, icon, deltas, gemDot } from './base.js';
 import { resumen } from './resumen.js';
 import { arbol } from './arbol.js';
 import { equipo } from './equipo.js';
@@ -141,7 +141,7 @@ async function compartir() {
 async function ajustes() {
   const sel = (k, o) => h('select', { onchange: e => { cfg[k] = e.target.value; } }, o.map(([v, t]) => h('option', { value: v, selected: cfg[k] === v }, t)));
   const lg = selLiga();
-  let info = h('p.tenue.mini'); api('settings').then(r => { info.textContent = `Happy Exile ${r.version}. ${L('Tus builds y ajustes están en', 'Your builds and settings are in')} ${r.home}`; }).catch(() => {});
+  let info = h('p.tenue.mini'); api('settings').then(r => { info.textContent = `Happy Exile ${r.version}. ${L('Tus builds y ajustes están en', 'Your builds and settings are in')} ${r.home}.${WEB ? L(' Si borras los datos del navegador se pierden: guarda el código de las builds que no quieras perder (botón Compartir).', ' If you clear the browser data they are lost: keep the code of builds you want to keep (Share button).') : ''}`; }).catch(() => {});
   const row = (t, d, c) => h('div.op', h('b', t), c, h('span', d));
   const ct = h('input', { value: cfg.contact, oninput: e => { cfg.contact = e.target.value; }, placeholder: L('opcional', 'optional') });
   const tms = h('div.temas', { role: 'radiogroup', 'aria-label': L('Colores', 'Colours') }, TEMAS.map(([k, es, en]) => h('button.tema', { role: 'radio', 'aria-checked': String(cfg.tema === k), 'data-tema': k, onclick: e => { cfg.tema = k; tema(k); saveCfg(); for (const b of tms.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); } }, h('span.muestra', h('i'), h('i'), h('i'), h('i')), h('b', L(es, en)))));
@@ -150,7 +150,7 @@ async function ajustes() {
     row(L('Liga para los precios', 'League for prices'), L('Los precios vienen de poe.ninja.', 'Prices come from poe.ninja.'), lg),
     row(L('Moneda', 'Currency'), L('En automático, lo barato se muestra en exaltados y lo caro en divinos.', 'Automatic shows cheap things in exalted and expensive ones in divine.'), sel('cur', [['auto', L('Automática', 'Automatic')], ['ex', L('Exaltados', 'Exalted')], ['div', L('Divinos', 'Divine')]])),
     row(L('Contacto para poe.ninja', 'Contact for poe.ninja'), L('poe.ninja pide que los programas indiquen un contacto. Solo se envía a ellos, junto a las consultas de precios.', 'poe.ninja asks programs to give a contact. It is only sent to them, with price requests.'), ct),
-    row(L('Aceleración gráfica', 'Graphics acceleration'), L('Si la ventana parpadea o el PC se cuelga, desactívala. Se aplica al volver a abrir el programa.', 'If the window flickers or your PC hangs, turn it off. Applies next time you open the program.'), sel('grafica', [['si', L('Activada', 'On')], ['no', L('Desactivada', 'Off')]])),
+    WEB ? null : row(L('Aceleración gráfica', 'Graphics acceleration'), L('Si la ventana parpadea o el PC se cuelga, desactívala. Se aplica al volver a abrir el programa.', 'If the window flickers or your PC hangs, turn it off. Applies next time you open the program.'), sel('grafica', [['si', L('Activada', 'On')], ['no', L('Desactivada', 'Off')]])),
     S.act?.off ? null : row(L('Actualizaciones', 'Updates'), L('Al abrir, mira en GitHub si hay una versión nueva. Nunca instala nada sin preguntarte.', 'On start, checks GitHub for a new version. It never installs anything without asking.'), h('div.fila', sel('avisa', [['si', L('Avisarme', 'Tell me')], ['no', L('No mirar', 'Do not check')]]), h('button', { onclick: async e => { const b = e.currentTarget; b.disabled = true; if (!await miraVersion(true)) toast(S.act?.version ? L(`Tienes la última versión, la ${S.act.version}.`, `You have the latest version, ${S.act.version}.`) : ''); b.disabled = false; } }, L('Buscar ahora', 'Check now')))),
     h('details', { style: 'margin-top:16px' }, h('summary', L('Créditos', 'Credits')), h('p.mini', 'Path of Building Community (PoE2), MIT. Exiled Exchange 2, MIT. Alegreya, OFL. ', L('Pesos de crafteo: POE2_HTC (AGPL-3.0), reunidos de poe2db, Krakenbul y Prohibited Library. Precios: poe.ninja. Datos e imágenes del juego: Grinding Gear Games.', 'Crafting weights: POE2_HTC (AGPL-3.0), gathered from poe2db, Krakenbul and Prohibited Library. Prices: poe.ninja. Game data and images: Grinding Gear Games.'))), info), {
     buttons: [{ t: L('Aplicar', 'Apply'), pri: true, do: () => { saveCfg(); document.documentElement.lang = cfg.lang; view = null; if ($('.marco')) refresh(); else inicio(); } }] });
@@ -200,11 +200,12 @@ async function soloUna() {
 }
 (async () => {
   try {
-    await soloUna(); S.viva = new EventSource('/api/vivo'); // mantiene el programa abierto mientras lo esté la ventana
-    const [s, ...d] = await Promise.all([api('settings'), ...['arbol', 'crafteo', 'es', 'iconos', 'pesos', 'arte'].map(n => fetch(`/datos/${n}.json`).then(r => r.json()))]);
+    if (!WEB) { await soloUna(); S.viva = new EventSource('/api/vivo'); } // mantiene el programa abierto mientras lo esté la ventana
+    const [s, ...d] = await Promise.all([api('settings'), ...['arbol', 'crafteo', 'es', 'iconos', 'pesos', 'arte'].map(n => fetch(`datos/${n}.json`).then(r => r.json()))]);
     const { manual, objetos, ...rest } = s.s; try { S.objetos = JSON.parse(objetos || '[]'); } catch { } Object.assign(cfg, rest); tema(cfg.tema); try { S.manual = JSON.parse(manual || '{}'); } catch { } [D.arbol, D.crafteo, D.es, D.iconos, D.pesos, D.arte] = d; D.habs = new Set(D.arte.hab);
     D.baseSet = new Set(D.crafteo.bases.map(b => b.n).concat(Object.keys(D.iconos).filter(k => / (Charm|Flask)$/.test(k)))); D.nodo = new Map(D.arbol.nodes.map(n => [n.i, n]));
     document.documentElement.lang = cfg.lang;
+    if (WEB) { addEventListener('motor-estado', e => { let b = $('.motorestado'); if (!e.detail) { b?.remove(); return; } if (!b) { b = h('div.motorestado', { role: 'status' }); document.body.append(b); } b.textContent = L('Preparando el motor de cálculo… Solo tarda la primera vez.', 'Preparing the calculation engine… Only slow the first time.'); }); eng('ping').catch(() => { }); }
     inicio(); if (s.brusco && !s.grafica && cfg.grafica !== 'no') dialog(L('La última vez se cerró de golpe', 'It closed abruptly last time'), h('div', h('p', L('Por si ha sido cosa de la tarjeta gráfica, esta vez he abierto la ventana sin usarla. El árbol de pasivas puede ir algo más lento.', 'In case it was the graphics card, this time I opened the window without it. The passive tree may be a bit slower.')), h('p.tenue', L('Si solo apagaste el PC con el programa abierto, no pasa nada.', 'If you just shut down the PC with the program open, never mind.'))), { buttons: [{ t: L('Dejarlo así siempre', 'Keep it this way'), pri: true, do: () => { cfg.grafica = 'no'; saveCfg(); } }] }); if (cfg.avisa !== 'no') miraVersion(); else S.act = { version: s.version };
   } catch (e) { fill($('#app'), h('p.carga', errText(e))); }
 })();

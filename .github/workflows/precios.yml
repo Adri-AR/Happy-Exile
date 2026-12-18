@@ -1,0 +1,35 @@
+# Cada hora baja los precios de poe.ninja y los deja en la rama «precios» (la web los lee de ahí).
+name: Precios
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: precios
+jobs:
+  precios:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Precios de la hora anterior
+        run: |
+          mkdir -p "$RUNNER_TEMP/prev"
+          if git ls-remote --exit-code --heads origin precios >/dev/null 2>&1; then
+            git fetch -q --depth 1 origin precios && git --work-tree="$RUNNER_TEMP/prev" checkout FETCH_HEAD -- . && git reset -q
+          fi
+      - name: Bajar precios
+        run: python3 tools/precios.py "$RUNNER_TEMP/out" "$RUNNER_TEMP/prev"
+      - name: Publicar en la rama precios
+        run: |
+          [ -f "$RUNNER_TEMP/out/ligas.json" ] || { echo "No hay precios nuevos ni antiguos."; exit 0; }
+          cd "$RUNNER_TEMP/out"
+          git init -q -b precios
+          git add -A
+          git -c user.name="Happy Exile" -c user.email="happyexile@localhost" commit -q -m "Precios $(date -u +%F\ %H:%M) UTC"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" precios
+      - name: Mantener activa la tarea (GitHub apaga las programadas tras 60 días sin actividad)
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/precios.yml/enable" || true

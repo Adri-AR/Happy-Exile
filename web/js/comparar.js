@@ -1,4 +1,4 @@
-import { fill, h, L, S, D, cfg, nf, big, N, M, eng, api, fail, slotName, gemDot, deltas, dialog, toast, errText, icon } from './base.js';
+import { fill, h, L, S, D, cfg, nf, big, N, M, eng, api, WEB, fail, slotName, gemDot, deltas, dialog, toast, errText, icon } from './base.js';
 import { ic, gema, claseUrl } from './visual.js';
 import { silueta, deHueco } from './siluetas.js';
 import { codigoForm, refresh, openXml, go, act } from './app.js';
@@ -36,7 +36,7 @@ export function comparar(root) {
       cargando ? h('div.panel', { role: 'status' }, h('h2', L('Leyendo la guía…', 'Reading the guide…'))) : quien === 'guia' ? [
         files?.length ? h('section', { style: 'margin-bottom:24px' }, h('h2', { style: 'margin-bottom:10px' }, L('Guías que tienes en tu PC', 'Guides on your PC')), h('div.bcards', files.map(f => h('div.bcard', { class: f.nueva ? 'nueva' : '', style: `--arte:url(${claseUrl(ascNombre(f.asc))})` }, h('button', { onclick: async () => { try { const { json } = await api('guia', { dir: f.dir, path: f.path }); abreGuia(json); } catch (e) { fail(e); } } }, f.nueva ? h('span.et.reco', L('Nueva', 'New')) : null, h('b', f.name), h('small', [ascNombre(f.asc), f.author && L('de ', 'by ') + f.author, DON[f.dir]?.()].filter(Boolean).join(', '))))))) : null,
         h('h2', { style: 'margin-bottom:10px' }, L('Buscar una guía', 'Find a guide')), h('div.dos', WEBS.map(w => h('div.panel', h('h3', w.n), h('ol.guiap', { style: 'font-size:17px' }, L(w.es, w.en).map(x => h('li', x))), h('button.pri', { onclick: () => abre(w.u) }, L('Abrir las guías de ', 'Open the guides on ') + w.n)))),
-        h('p.tenue', { style: 'margin:12px 0' }, L('Se abre en tu navegador. Cuando descargues el archivo, aparecerá aquí solo. Es el formato oficial del juego, así que vale cualquier web que lo ofrezca.', 'It opens in your browser. Once you download the file, it shows up here by itself. It is the game’s official format, so any site that offers it works.')), caja]
+        h('p.tenue', { style: 'margin:12px 0' }, WEB ? L('Descarga el archivo desde la web de la guía y arrástralo aquí abajo. Es el formato oficial del juego, así que vale cualquier web que lo ofrezca.', 'Download the file from the guide site and drop it below. It is the game’s official format, so any site that offers it works.') : L('Se abre en tu navegador. Cuando descargues el archivo, aparecerá aquí solo. Es el formato oficial del juego, así que vale cualquier web que lo ofrezca.', 'It opens in your browser. Once you download the file, it shows up here by itself. It is the game’s official format, so any site that offers it works.')), caja]
         : quien === 'codigo' ? h('div.panel', codigoForm('b', () => { S.guia = null; tab = 'dif'; refresh(); draw(); })) : h('div.panel', pick));
   };
   const draw = () => {
