@@ -1,5 +1,17 @@
 # Novedades
 
+## 1.10.0
+
+- Portada nueva: arriba, la última build que abriste («Sigue donde lo dejaste») con su daño, aguante y vida, y al lado el crafteo, con los últimos objetos que miraste para retomarlos de un clic.
+- Un solo recuadro para pegar lo que sea: un código de build, un enlace de pobb.in o un objeto del juego. Happy Exile sabe qué es y te lleva a la build o al crafteo.
+- Tus builds, de la más reciente a la más antigua, con sus cifras y cuándo las abriste. Borrar está ahora en el menú «⋯».
+- Arriba se ve la liga y cuándo se actualizaron los precios.
+- Nuevo apartado para enviar sugerencias o avisar de fallos por correo.
+
+## 1.9.1
+
+- Crafteo: los modificadores fracturados salen con un candado como «fijados»: siempre cuentan como conservados y no se pueden desmarcar ni cambiar de nivel.
+
 ## 1.9.0
 
 - Crafteo nuevo, paso a paso: 1) tu objeto, 2) qué quieres, 3) cómo hacerlo y 4) probarlo sin gastar. Las dos entradas de antes («Me ha caído un objeto» y «Quiero copiar uno») son ahora una sola.

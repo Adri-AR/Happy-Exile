@@ -807,6 +807,12 @@ func routes() http.Handler {
 	})
 	api("abrir", func(w http.ResponseWriter, p map[string]string) {
 		u, err := url.Parse(p["url"])
+		// el correo de sugerencias (y ningún otro) se abre con el programa de correo
+		if err == nil && u.Scheme == "mailto" && strings.EqualFold(u.Opaque, "adrianalbarodri95@gmail.com") {
+			openURL(u.String())
+			reply(w, true)
+			return
+		}
 		if err != nil || u.Scheme != "https" || u.User != nil || !openable[strings.TrimPrefix(u.Hostname(), "www.")] {
 			fail(w, "enlace")
 			return

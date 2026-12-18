@@ -6,7 +6,7 @@ import { silueta } from './siluetas.js';
 import { guardaObjeto } from './guardados.js';
 import { ic } from './visual.js';
 import { probar, itemIcon } from './equipo.js';
-import { saveCfg } from './app.js';
+import { saveCfg, anotaObjeto } from './app.js';
 import * as C from '../crafteo-motor.js';
 
 let W, wid = 0, waiting = {};
@@ -47,12 +47,13 @@ async function leer(raw, arg = {}) {
   const base = D.crafteo.bases.find(b => b.n === item.base); if (!base) throw new Error('basecraft');
   st.base = base; st.ilvl = item.ilvl || 82; const { mods, unk } = reconocer(ctxOf(), item.lines);
   st.own = { r: item.rarity === 'NORMAL' ? 0 : item.rarity === 'MAGIC' ? 1 : 2, mods }; st.unk = [...T.desconocidas, ...unk]; st.pegRaw = T.raw; st.pegN = st.own.r + '|' + st.ilvl + '|' + mods.map(m => m.id + (m.src || '')).join(); st.name = item.title || N(item.base); st.corrupted = item.corrupted; st.mode = arg.caido ? 'mejorar' : 'igual'; st.caido = !!arg.caido; st.gen = st.autoGen = false; st.slot = arg.slot; st.planes = st.orbes = null; st.start = null; st.grado = 0; st.item = null; st.log = []; st.spent = {}; st.advice = null;
-  st.targets = mods.filter(m => m.side).map(m => ({ fam: m.fam, side: m.side, g: m.g, des: !!m.des, own: m, src: m.src, opts: [{ fam: m.fam, ids: idsDesde(m.fam, m.l, base, st.ilvl) }] })); st.ordenado = false;
+  st.targets = mods.filter(m => m.side).map(m => ({ fam: m.fam, side: m.side, g: m.g, des: !!m.des, own: m, src: m.src, frac: !!m.frac, opts: [{ fam: m.fam, ids: m.frac ? [m.id] : idsDesde(m.fam, m.l, base, st.ilvl) }] })); st.ordenado = false;
   try {
     const w = (await eng('modWorth', { raw: T.raw, slot: arg.slot })).list;
     for (const t of st.targets) { const x = w.filter(o => t.src?.includes(o.t)); if (!x.length) continue; const z = k => x.reduce((a, o) => a + (o[k] || 0), 0); t.w = { dps: z('dps'), ehp: z('ehp'), res: z('res'), move: z('move'), life: z('life'), mana: z('mana'), spirit: z('spirit') }; t.off = !(t.w.dps > .01 || t.w.ehp > .01 || t.w.res > 0 || t.w.move > 0 || t.w.spirit > 0); }
     if (st.targets.every(t => t.off)) st.targets.forEach(t => { t.off = false; delete t.w; });
   } catch { }
+  for (const t of st.targets) if (t.frac) { t.off = false; t.own.k = true; t.own.mano = true; }
   return item;
 }
 const veces = p => p >= .5 ? pct(p, 0) + L(' de las veces', ' of the time') : L(`1 de cada ${nf(1 / p, 1 / p < 10 ? 1 : 0)} veces`, `1 in ${nf(1 / p, 1 / p < 10 ? 1 : 0)} times`);
@@ -64,6 +65,8 @@ export function crafteo(root, arg) {
   const setBase = b => { st.manual = false; st.res = null; st.recetas = null; st.planes = null; st.orbes = null; st.base = b; st.pegRaw = null; st.caido = false; st.slot = null; st.planes = st.orbes = null; st.targets = []; st.res = null; st.start = null; st.own = null; st.unk = null; st.corrupted = false; st.item = null; st.log = []; st.spent = {}; };
   const recalc = () => { if (st.base) { ctx = ctxOf(); F = C.families(ctx); } };
   let leyendo = !!arg?.raw;
+  if (arg?.nueva) { st.paso = 1; st.nuevaBase = true; requestAnimationFrame(() => root.querySelector('.tipos')?.scrollIntoView({ block: 'start' })); }
+  else if (!arg?.raw && !st.base) st.paso = 1;
   if (arg?.raw) { st.base = null; st.targets = []; st.res = null; leer(arg.raw, arg).then(() => { leyendo = false; recalc(); trasLeer(); }).catch(e => { leyendo = false; draw(); fail(e.message === 'basecraft' ? new Error(L('esa base no se puede craftear.', 'that base cannot be crafted.')) : e); }); }
   recalc(); if (!S.prices) cargarPrecios().then(() => { if (S.view === 'crafteo') { draw(); if (st.caido) analiza(); else if (st.res || st.solving) solve(); } }).catch(() => { st.noPrice = true; if (S.view === 'crafteo') draw(); });
   const vivos = () => st.targets.filter(t => !t.off);
@@ -74,7 +77,9 @@ export function crafteo(root, arg) {
     st.solving = true; st.res = null; draw();
     const RE = S.prices?.exalted; let prices = null; if (RE) { prices = {}; for (const k in S.prices.items) prices[k] = S.prices.items[k].d * RE; }
     try { const r = await ask({ t: 'solve', base: st.base, ilvl: st.ilvl, targets: vivos().map(t => ({ ids: idsT(t) })), prices, unknownPrice: RE ? RE / 4 : 1, basePrice: prices ? +st.basePrice || 0 : 1, start: st.start, restart: !st.start, ban: [...st.ban], uses: st.uses }); st.res = r; st.item = st.start ? { r: st.start.r, mods: st.start.mods.map(m => ({ ...m })) } : { r: 0, mods: [] }; st.log = []; st.spent = {}; st.advice = null; } catch (e) { fail(e); }
-    st.solving = false; if (st.again) { st.again = false; return solve(); } if (S.view === 'crafteo') draw();
+    st.solving = false; if (st.again) { st.again = false; return solve(); }
+    const r = st.res; if (st.pegRaw && r) anotaObjeto({ raw: st.pegRaw, p: r.done ? L('ya está', 'done') : r.impossible ? '—' : r.likely.p >= .5 ? pct(r.likely.p, 0) : r.likely.p > 0 ? L(`1 de cada ${nf(1 / r.likely.p, 0)}`, `1 in ${nf(1 / r.likely.p, 0)}`) : '—', c: !r.done && !r.impossible && S.prices ? fmt(r.cheap.cost / S.prices.exalted) : '' });
+    if (S.view === 'crafteo') draw();
   };
   const price = m => m === '@base' ? (S.prices ? (+st.basePrice || 0) / S.prices.exalted : null) : matPrice(m);
 
@@ -109,7 +114,7 @@ export function crafteo(root, arg) {
       const W = []; for (const m of sin) W.push((await tm(rawDe(2, O.mods.filter(o => o !== m)), [lineas(m).join('\n')]))[0]);
       const hay = W.some(w => punt(w) > .004), K = claves(ctx, O.mods); sin.forEach((m, i) => { if (hay) { m.ap = W[i]; m.k = punt(W[i]) > .004; } else m.k = K.some(o => o.id === m.id) || O.r === 1 && worth(m) >= .6; }); if (!vivo()) return;
     }
-    for (const t of st.targets) if (t.own && t.own.k !== undefined && !t.own.mano) t.off = !t.own.k; draw();
+    for (const t of st.targets) if (t.own && t.own.k !== undefined && !t.own.mano && !t.frac) t.off = !t.own.k; draw();
     const G = guardados(), n = sd => G.filter(m => m.side === sd).length, lim = sd => sd === 'p' ? ctx.limP : ctx.limS, gr = new Set(G.map(m => m.side + m.g));
     // 2. qué modificador convendría añadir
     const C0 = F.filter(f => n(f.side) < lim(f.side) && !gr.has(f.side + f.g) && !(f.des && G.some(m => m.des))).map(f => ({ f, t: f.tiers[Math.min(f.tiers.length - 1, f.tiers.length > 4 ? 2 : f.tiers.length > 2 ? 1 : 0)] })), W = await tm(rawDe(2, G), C0.map(c => medio(c.t.x).join('\n'))); if (!vivo()) return;
@@ -225,7 +230,7 @@ export function crafteo(root, arg) {
     try { setBase(null); leyendo = true; draw(); await leer(raw, { slot }); leyendo = false; recalc(); trasLeer(); }
     catch (e) { leyendo = false; st.base = null; draw(); const m = root.querySelector('.cfpega .mal'); if (m) m.textContent = e.message === 'basecraft' ? L('Esa base no se puede craftear con orbes.', 'That base cannot be crafted with orbs.') : errText(e); }
   };
-  const trasLeer = () => { st.mode = st.corrupted ? 'igual' : 'mejorar'; st.caido = !st.corrupted; st.paso = 2; st.max = 2; draw(); if (st.caido) analiza(); pide(); };
+  const trasLeer = () => { if (st.pegRaw) anotaObjeto({ raw: st.pegRaw, name: st.name, base: st.base.n, r: ['NORMAL', 'MAGIC', 'RARE'][st.own?.r ?? 2] }); st.mode = st.corrupted ? 'igual' : 'mejorar'; st.caido = !st.corrupted; st.paso = 2; st.max = 2; draw(); if (st.caido) analiza(); pide(); };
   function pickBase() {
     const er = h('p.mal', { role: 'alert' }), t = h('textarea', { placeholder: L('Item Class: Gloves\nRarity: Rare\nDusk Grasp\nWar Wraps\n--------\nItem Level: 82\n…', 'Item Class: Gloves\nRarity: Rare\nDusk Grasp\nWar Wraps\n--------\nItem Level: 82\n…'), 'aria-label': L('Texto del objeto', 'Item text'), onpaste: () => setTimeout(() => leeObjeto(t.value, null, er), 30) });
     requestAnimationFrame(() => { if (!matchMedia('(max-width: 760px)').matches) t.focus(); });
@@ -255,13 +260,14 @@ export function crafteo(root, arg) {
       const f = F.find(f => f.fam === o.fam); if (!f) return null; const cur = j === 0 && t.own;
       const mejor = f.tiers.find(x => o.ids.includes(x.id)) || f.tiers[0];
       const texto = cur ? (cur.src ? cur.src.map(M).join(' / ') : txt(cur.x)) : txt(mejor.x);
-      const desc = j ? (f.side === 'p' ? L('prefijo', 'prefix') : L('sufijo', 'suffix')) : t.off ? L('Se puede perder', 'Can be lost') : t.w ? (aporta(t.w) || L('Casi no aporta a tu build', 'Barely helps your build')) : cur ? L('Ya lo tiene', 'It already has it') : L('Lo quieres conseguir', 'You want to get it');
+      const fijo = !j && t.frac;
+      const desc = j ? (f.side === 'p' ? L('prefijo', 'prefix') : L('sufijo', 'suffix')) : fijo ? L('Fijado (fracturado): no se puede quitar ni cambiar', 'Locked (fractured): cannot be removed or changed') : t.off ? L('Se puede perder', 'Can be lost') : t.w ? (aporta(t.w) || L('Casi no aporta a tu build', 'Barely helps your build')) : cur ? L('Ya lo tiene', 'It already has it') : L('Lo quieres conseguir', 'You want to get it');
       const tira = h('div.cftiers', { role: 'group', 'aria-label': L('Niveles que te valen (1 es el mejor)', 'Tiers you accept (1 is the best)') }, f.tiers.map((x, i) => { const si = o.ids.includes(x.id); return h('button', { class: (si ? 'si' : '') + (cur && cur.id === x.id ? ' es' : ''), 'aria-pressed': si, disabled: t.off, title: txt(x.x) + (x.ess ? L(' · solo con esencia', ' · essence only') : '') + (cur && cur.id === x.id ? L(' · el que tiene ahora', ' · the one it has now') : ''), onclick: () => { if (si && o.ids.length === 1) return; o.ids = si ? o.ids.filter(z => z !== x.id) : [...o.ids, x.id]; cambio(); } }, String(i + 1)); }));
       return h('div.cfm', { class: (t.off ? 'off' : '') + (j ? ' alt' : '') },
-        j ? h('span') : h('input', { type: 'checkbox', checked: !t.off, 'aria-label': L('Lo quiero: ', 'I want it: ') + texto, onchange: e => { t.off = !e.target.checked; if (t.own) { t.own.k = !t.off; t.own.mano = true; } cambio(); } }),
+        j ? h('span') : fijo ? h('span.cflock', { title: L('Fijado', 'Locked'), 'aria-label': L('Fijado', 'Locked') }, ic('candado', 18)) : h('input', { type: 'checkbox', checked: !t.off, 'aria-label': L('Lo quiero: ', 'I want it: ') + texto, onchange: e => { t.off = !e.target.checked; if (t.own) { t.own.k = !t.off; t.own.mano = true; } cambio(); } }),
         h('div.cftx', h('div', texto), h('small', { class: !j && t.w && aporta(t.w) && !t.off ? 'bien' : '' }, desc)),
-        t.off ? h('span.tenue.mini', L('no importa', 'does not matter')) : tira, t.off ? h('span') : h('span.cfr', rango(o)),
-        h('div.cfacc', !j && !t.off && !t.des ? h('button.li.mini', { title: L('Aceptar también otro modificador en su lugar', 'Also accept another modifier instead'), onclick: () => eligeFam(t.side, L('¿Qué otro te valdría?', 'What else would do?'), f2 => { t.opts.push({ fam: f2.fam, ids: f2.tiers.slice(0, Math.min(3, f2.tiers.length)).map(x => x.id) }); cambio(); }, usados(t.side)) }, L('o…', 'or…')) : null,
+        fijo ? h('span.cffijo', L('fijado', 'locked')) : t.off ? h('span.tenue.mini', L('no importa', 'does not matter')) : tira, t.off ? h('span') : h('span.cfr', rango(o)),
+        h('div.cfacc', !j && !t.off && !t.des && !fijo ? h('button.li.mini', { title: L('Aceptar también otro modificador en su lugar', 'Also accept another modifier instead'), onclick: () => eligeFam(t.side, L('¿Qué otro te valdría?', 'What else would do?'), f2 => { t.opts.push({ fam: f2.fam, ids: f2.tiers.slice(0, Math.min(3, f2.tiers.length)).map(x => x.id) }); cambio(); }, usados(t.side)) }, L('o…', 'or…')) : null,
           h('button.x', { 'aria-label': L('Quitar', 'Remove'), title: j ? L('Quitar esta alternativa', 'Remove this alternative') : t.own ? L('No lo tiene: quitarlo', 'It does not have it: remove it') : L('Quitar', 'Remove'), onclick: () => { if (j) t.opts.splice(j, 1); else if (multi) { t.opts.shift(); t.own = null; t.fam = t.opts[0].fam; } else { st.targets.splice(st.targets.indexOf(t), 1); if (t.own) st.own.mods.splice(st.own.mods.indexOf(t.own), 1); } cambio(); } }, '×')));
     };
     return multi ? h('div.cfo', h('span.cfol', L('uno de estos', 'any of these')), t.opts.map(sub)) : sub(t.opts[0], 0);

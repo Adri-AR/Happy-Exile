@@ -5,7 +5,7 @@ import { equipo } from './equipo.js';
 import { habilidades } from './habilidades.js';
 import { situacion } from './situacion.js';
 import { comparar } from './comparar.js';
-import { precio, renovar, selLiga } from './precio.js';
+import { precio, renovar, selLiga, cargarPrecios } from './precio.js';
 import { crafteo } from './crafteo.js';
 import { graficos } from './graficos.js';
 import { consejos, consejoDelDia, calcula as calculaConsejos } from './consejos.js';
@@ -97,19 +97,62 @@ export function codigoForm(slot, done) {
   const btn = h('button.pri', { onclick: async () => { if (!t.value.trim()) { er.textContent = L('Pega primero un código.', 'Paste a code first.'); return; } btn.disabled = true; er.textContent = ''; try { await openCode(t.value, slot); done?.(); } catch (e) { er.textContent = errText(e); } btn.disabled = false; } }, L('Importar', 'Import'));
   return h('div.col', t, h('div.fila', btn, er), ayudaCodigo());
 }
+/* ---------------------------------------------------------------- portada */
+// Recuerdo de builds abiertas (cifras y cuándo) y de objetos mirados en el crafteo, para la portada
+const leeJ = (k, d) => { try { return JSON.parse(cfg[k] || '') || d; } catch { return d; } };
+export function anotaBuild() {
+  if (!S.b || !S.name) return; const r = leeJ('recBuilds', {}), m = S.b.m || {};
+  r[S.name] = { t: Date.now(), dps: m.DPS, ehp: m.TotalEHP, life: m.Life, asc: S.b.asc, cls: S.b.class, lv: S.b.level };
+  const k = Object.keys(r).sort((a, b) => r[b].t - r[a].t); for (const x of k.slice(40)) delete r[x];
+  cfg.recBuilds = JSON.stringify(r); saveCfg();
+}
+export function anotaObjeto(o) {
+  const l = leeJ('recObjs', []).filter(x => x.raw !== o.raw); l.unshift({ ...(leeJ('recObjs', []).find(x => x.raw === o.raw) || {}), ...o, t: Date.now() });
+  cfg.recObjs = JSON.stringify(l.slice(0, 6)); saveCfg();
+}
+const hace = t => { const s = (Date.now() - t) / 1000; return s < 90 ? L('hace un momento', 'just now') : s < 3600 ? L(`hace ${Math.round(s / 60)} min`, `${Math.round(s / 60)} min ago`) : s < 86400 ? L(`hace ${Math.round(s / 3600)} h`, `${Math.round(s / 3600)} h ago`) : s < 172800 ? L('ayer', 'yesterday') : s < 86400 * 14 ? L(`hace ${Math.round(s / 86400)} días`, `${Math.round(s / 86400)} days ago`) : L(`hace ${Math.round(s / 604800)} semanas`, `${Math.round(s / 604800)} weeks ago`); };
+const CORREO = 'adrianalbarodri95@gmail.com';
+const esObjeto = t => /^(Item Class|Clase de objeto|Rarity|Rareza):/mi.test(t);
+async function abrePegado(txt, er) {
+  const t = txt.trim(); if (!t) { er.textContent = L('Pega primero un código o un objeto.', 'Paste a code or an item first.'); return; }
+  er.textContent = '';
+  if (esObjeto(t)) { S.view = 'crafteo'; S.arg = { raw: t }; view = null; refresh(); return; }
+  try { await openCode(t); } catch (e) { er.textContent = errText(e); }
+}
 async function inicio() {
-  const d = $('#app'); const cont = h('div');
-  const T = consejoDelDia(), arte = ['Assassin', 'Stormweaver', 'Titan', 'Deadeye', 'Invoker', 'Knight', 'Shaman', 'Lich', 'Amazon', 'Tactician'];
-  fill(d, h('div.vista.portada', { style: `height:100%;--arte:url(${claseUrl(arte[Math.floor(Math.random() * arte.length)])})` }, h('div.ini',
-    h('div.fila.entre', h('div.fila', h('img', { src: 'img/logo.webp', alt: '', width: 132 }), h('b', { style: 'font:800 34px Alegreya' }, 'Happy Exile')), h('div.fila', S.b && h('button', { onclick: () => { view = null; refresh(); } }, L('Volver a mi build', 'Back to my build')), h('button', { onclick: ajustes }, L('Ajustes', 'Settings')))),
-    h('h1', L('¿Qué quieres hacer?', 'What do you want to do?')),
-    h('div.puertas3', h('button', { onclick: () => { const { close } = dialog(L('Importar una build', 'Import a build'), codigoForm(null, () => close())); } }, ic('comparar', 40), h('b', L('Ver mi build', 'See my build')), h('span', L('Pega tu código, el de un amigo o el de una guía.', 'Paste your code, a friend’s, or one from a guide.'))), h('button', { onclick: nueva }, ic('mas', 40), h('b', L('Crear una desde cero', 'Create one from scratch')), h('span', L('Elige clase y habilidad; te guío paso a paso.', 'Pick a class and a skill; I guide you step by step.'))), h('button', { onclick: () => { S.view = 'crafteo'; view = null; refresh(); } }, ic('crafteo', 40), h('b', L('Craftear un objeto', 'Craft an item')), h('span', L('Qué materiales usar, probabilidad y coste.', 'Which materials to use, odds and cost.')))),
-    h('div.sabias', ic(T.i, 26), h('p', h('b', L('¿Sabías que…? ', 'Did you know? ') + T.t + '. '), T.d)),
-    h('h2', { style: 'margin:30px 0 12px' }, L('Mis builds', 'My builds')), cont)));
+  if (S.b) anotaBuild();
+  const d = $('#app'), T = consejoDelDia(), rec = leeJ('recBuilds', {}), objs = leeJ('recObjs', []);
+  const verEl = h('span'); api('settings').then(r => { verEl.textContent = 'Happy Exile ' + r.version; }).catch(() => { });
+  const estado = h('span.hm-est.tenue.mini'), heroBox = h('div.hm-heroslot'), grid = h('div'), er = h('p.mal', { role: 'alert' });
+  const pega = h('textarea.hm-in', { rows: 1, placeholder: matchMedia('(max-width: 760px)').matches ? L('Pega un código de build o un objeto', 'Paste a build code or an item') : L('Pega un código de build, un enlace de pobb.in o un objeto del juego (Ctrl+V)', 'Paste a build code, a pobb.in link or an in-game item (Ctrl+V)'), 'aria-label': L('Código de build u objeto', 'Build code or item'), onpaste: () => setTimeout(() => abrePegado(pega.value, er), 30), onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); abrePegado(pega.value, er); } } });
+  const st = v => h('div.hm-st', [[L('Daño', 'Damage'), v?.dps], [L('Aguante', 'Toughness'), v?.ehp], [L('Vida', 'Life'), v?.life]].map(([k, x]) => h('span', h('small', k), h('b', x != null ? nf(x) : '—'))));
+  const abrir = async (b, src) => { try { const { xml } = await api('open', { path: b.path, src }); await openXml(xml, b.name); S.mine = !src; anotaBuild(); } catch (e) { fail(e); } };
+  const asc = b => b.asc && b.asc !== 'None' ? b.asc : b.class;
+  const crafteoBox = h('div.hm-craft', h('div.hm-crin', h('span.hm-et.hm-etc', L('Crafteo', 'Crafting')), h('h2.hm-h', L('¿Te ha caído algo?', 'Did something drop?')), h('p.tenue', L('Pégalo y te digo qué orbes usar, con qué probabilidad y cuánto te costará. O fabrica uno desde cero.', 'Paste it and I tell you which orbs to use, the odds and the cost. Or make one from scratch.')),
+      h('div.fila', { style: 'margin-top:14px;flex-wrap:wrap' }, h('button.pri', { onclick: () => { S.view = 'crafteo'; S.arg = null; view = null; refresh(); } }, L('Pegar un objeto', 'Paste an item')), h('button', { onclick: () => { S.view = 'crafteo'; S.arg = { nueva: true }; view = null; refresh(); } }, L('Fabricar desde una base', 'Make one from a base')))),
+    objs.length ? h('div.hm-crobj', h('small.tenue', L('Lo último que miraste', 'What you looked at last')), objs.slice(0, 3).map(o => h('button.hm-ob', { onclick: () => { S.view = 'crafteo'; S.arg = { raw: o.raw }; view = null; refresh(); } }, h('span.hm-obi', icon(o.base) || ic('crafteo', 24)), h('span.hm-obt', h('b', { class: o.r || 'RARE' }, o.name), h('small.tenue', hace(o.t))), h('span.hm-obp', h('b', o.p || ''), h('small.tenue', o.c || ''))))) : null);
+  fill(d, h('div.vista.portada', { style: 'height:100%' }, h('div.hm',
+    h('div.hm-cab', h('img', { src: 'img/logo.webp', alt: '' }), h('b', 'Happy Exile'), h('span', { style: 'flex:1' }), estado, S.b ? h('button', { onclick: () => { view = null; refresh(); } }, L('Volver a mi build', 'Back to my build')) : null, h('button', { onclick: ajustes }, L('Ajustes', 'Settings'))),
+    h('div.hm-top', heroBox, crafteoBox),
+    h('div.hm-pega', pega, h('button.pri', { onclick: () => abrePegado(pega.value, er) }, L('Abrir', 'Open'))), er,
+    grid,
+    h('div.hm-feed', h('div', h('b', L('¿Algo que mejorar o un fallo?', 'Something to improve or a bug?')), h('span.tenue', L(' Cuéntamelo: leo todos los mensajes.', ' Tell me: I read every message.'))),
+      h('div.fila', h('a.boton.pri', { href: `mailto:${CORREO}?subject=${encodeURIComponent('Happy Exile: sugerencia')}`, target: '_blank', rel: 'noopener', onclick: e => { if (!WEB) { e.preventDefault(); api('abrir', { url: e.currentTarget.href }).catch(() => toast(CORREO)); } } }, L('Enviar sugerencia', 'Send feedback')), h('button', { onclick: () => { navigator.clipboard?.writeText(CORREO).then(() => toast(L('Correo copiado.', 'Email copied.')), () => toast(CORREO)); } }, L('Copiar correo', 'Copy email')), h('span.tenue.mini', CORREO))),
+    h('div.hm-pie.tenue.mini', h('span', h('b', L('¿Sabías que…? ', 'Did you know? ')), T.t + '. ' + T.d), verEl))));
+  // estado de precios (sin bloquear)
+  (async () => { try { const p = S.prices || await cargarPrecios(); if (p?.league) fill(estado, h('i.hm-pt'), `${p.league} · ${L('precios', 'prices')} ${hace(p.time * 1000)}`); } catch { } })();
   try {
     const { mine, pob } = await api('builds');
-    const row = (b, src) => h('div.bcard', { style: `--arte:url(${claseUrl(b.asc && b.asc !== 'None' ? b.asc : b.class)})` }, h('button', { onclick: async () => { try { const { xml } = await api('open', { path: b.path, src }); await openXml(xml, b.name); S.mine = !src; } catch (e) { fail(e); } } }, h('b', b.name), h('small', [b.asc && b.asc !== 'None' ? b.asc : b.class, b.level && L('nivel ', 'level ') + b.level].filter(Boolean).join(', '))), src ? null : h('button.x', { 'aria-label': L('Borrar ', 'Delete ') + b.name, title: L('Borrar', 'Delete'), onclick: () => dialog(L('¿Borrar esta build?', 'Delete this build?'), h('p', `«${b.name}» `, L('pasará a la papelera de Happy Exile, dentro de su carpeta de datos.', 'will move to Happy Exile’s bin, inside its data folder.')), { buttons: [{ t: L('Borrar', 'Delete'), do: async () => { await api('delete', { path: b.path }).catch(fail); inicio(); } }] }) }, '×'));
-    fill(cont, mine.length ? h('div.bcards', mine.slice(0, 30).map(b => row(b))) : h('p.tenue', L('Aquí verás las builds que guardes.', 'Builds you save will show up here.')), pob.length ? [h('h2', { style: 'margin:26px 0 12px' }, L('De tu Path of Building', 'From your Path of Building')), h('div.bcards', pob.slice(0, 30).map(b => row(b, 'pob')))] : null);
+    const orden = mine.slice().sort((a, b) => (rec[b.name]?.t || b.time * 1000) - (rec[a.name]?.t || a.time * 1000)), top = orden[0];
+    fill(heroBox, top ? h('div.hm-hero', { style: `--arte:url(${claseUrl(asc(top))})` }, h('div.hm-heroin', h('span.hm-et', L('Sigue donde lo dejaste', 'Pick up where you left off')), h('h1', top.name), h('p.tenue', [asc(top), top.level && L('nivel ', 'level ') + top.level, hace(rec[top.name]?.t || top.time * 1000)].filter(Boolean).join(' · ')), st(rec[top.name]),
+        h('div.fila', { style: 'margin-top:14px' }, h('button.pri', { onclick: () => abrir(top) }, L('Abrir build', 'Open build')), h('button', { onclick: nueva }, L('Crear otra', 'Create another')))))
+      : h('div.hm-hero.vacio', { style: `--arte:url(${claseUrl('Stormweaver')})` }, h('div.hm-heroin', h('span.hm-et', L('Empieza aquí', 'Start here')), h('h1', L('Tu primera build', 'Your first build')), h('p.tenue', L('Pega el código de una guía o de un amigo abajo, o crea una desde cero y te guío paso a paso.', 'Paste a code from a guide or a friend below, or create one from scratch and I guide you step by step.')), h('div.fila', { style: 'margin-top:14px' }, h('button.pri', { onclick: nueva }, L('Crear desde cero', 'Create from scratch'))))));
+    const tarjeta = (b, src) => h('div.hm-bc', { style: `--arte:url(${claseUrl(asc(b))})` }, h('button.hm-bcb', { onclick: () => abrir(b, src), 'aria-label': L('Abrir ', 'Open ') + b.name }, h('div.hm-bci', h('b', b.name), h('small.tenue', [asc(b), b.level && L('nivel ', 'level ') + b.level, hace(rec[b.name]?.t || b.time * 1000)].filter(Boolean).join(' · ')), st(src ? null : rec[b.name]))),
+      src ? null : h('button.hm-mas', { 'aria-label': L('Más opciones de ', 'More options for ') + b.name, onclick: () => { const { close } = dialog(b.name, h('div.col', h('button', { onclick: () => { close(); abrir(b); } }, L('Abrir', 'Open')), h('button', { onclick: () => { close(); dialog(L('¿Borrar esta build?', 'Delete this build?'), h('p', `«${b.name}» `, L('pasará a la papelera de Happy Exile, dentro de su carpeta de datos.', 'will move to Happy Exile’s bin, inside its data folder.')), { buttons: [{ t: L('Borrar', 'Delete'), do: async () => { await api('delete', { path: b.path }).catch(fail); inicio(); } }] }); } }, L('Borrar…', 'Delete…')))); } }, '⋯'));
+    const resto = orden.slice(1);
+    fill(grid, h('div.fila.entre', { style: 'margin:26px 0 12px' }, h('h2', L('Tus builds', 'Your builds')), h('div.fila', h('span.tenue.mini', mine.length ? L(`${mine.length} · de la más reciente`, `${mine.length} · most recent first`) : ''), h('button.li.mini', { onclick: nueva }, L('+ Crear desde cero', '+ Create from scratch')))),
+      resto.length ? h('div.hm-grid', resto.slice(0, 40).map(b => tarjeta(b))) : h('p.tenue', mine.length ? L('Las demás builds que guardes saldrán aquí.', 'Other builds you save will show up here.') : L('Aquí verás las builds que guardes.', 'Builds you save will show up here.')),
+      pob.length ? [h('h2', { style: 'margin:26px 0 12px' }, L('De tu Path of Building', 'From your Path of Building')), h('div.hm-grid', pob.slice(0, 30).map(b => tarjeta(b, 'pob')))] : null);
   } catch (e) { fail(e); }
 }
 /* ---------------------------------------------------------------- crear */
@@ -144,7 +187,7 @@ function personaje() {
 /* ---------------------------------------------------------------- guardar y compartir */
 async function guardar(over) {
   const { xml } = await eng('xml');
-  const save = async (name, over) => { const r = await api('save', { name, xml, over: over ? '1' : '' }); S.name = r.name; S.saved = xml; S.dirty = false; toast(L('Build guardada.', 'Build saved.')); drawBar(); };
+  const save = async (name, over) => { const r = await api('save', { name, xml, over: over ? '1' : '' }); S.name = r.name; S.saved = xml; S.dirty = false; anotaBuild(); toast(L('Build guardada.', 'Build saved.')); drawBar(); };
   if (S.name && S.mine) return save(S.name, true).catch(fail);
   const i = h('input', { value: S.name || `${S.b.asc || className(S.b.class)} ${S.b.skills[S.b.main - 1]?.display ? '- ' + S.b.skills[S.b.main - 1].display.split(',')[0] : ''}`.trim(), style: 'width:100%' }), er = h('p.mal');
   let sure = false; i.addEventListener('input', () => { sure = false; er.textContent = ''; });
