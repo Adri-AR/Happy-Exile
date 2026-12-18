@@ -345,3 +345,15 @@ details.panel>summary{cursor:pointer;font-weight:700}
 .hm-feed{display:flex;justify-content:space-between;align-items:center;gap:6px 20px;flex-wrap:wrap;margin-top:8px;padding:10px 0 4px;font-size:12px;color:var(--tenue,#9aa4b8)}.hm-feed b{color:var(--papel)}.hm-fl a{color:var(--farol);text-decoration:underline;cursor:pointer}
 a.boton{display:inline-flex;align-items:center;padding:7px 14px;border-radius:8px;text-decoration:none;font-weight:700;background:var(--alto);color:var(--papel)}a.boton.pri{background:var(--farol);color:var(--sobre)}
 @media (max-width:760px){.hm-feed{display:flex;justify-content:space-between;align-items:center;gap:6px 20px;flex-wrap:wrap;margin-top:8px;padding:10px 0 4px;font-size:12px;color:var(--tenue,#9aa4b8)}.hm-feed b{color:var(--papel)}.hm-fl a{color:var(--farol);text-decoration:underline;cursor:pointer}}
+
+.velo{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:#0b0f1a99;backdrop-filter:blur(2px)}
+.velocaja{display:flex;align-items:center;gap:14px;padding:16px 24px;border-radius:14px;background:var(--mesa);border:1px solid var(--linea);box-shadow:0 10px 40px #0008;font-size:17px}
+.girando{width:22px;height:22px;border-radius:50%;border:3px solid var(--linea);border-top-color:var(--farol);animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.girando{animation-duration:2.4s}}
+
+.cfespera{display:grid;gap:8px}.cfesp1{display:flex;align-items:center;gap:12px}.cfesp1 h2,.cfesp1 .cfbig{margin:0;flex:1}.cftiempo{font-variant-numeric:tabular-nums;font-size:15px}
+.cfbarra{height:6px;border-radius:3px;background:var(--linea);overflow:hidden}.cfbarra i{display:block;height:100%;width:35%;border-radius:3px;background:var(--farol);animation:vaiven 1.4s ease-in-out infinite alternate}
+@keyframes vaiven{from{margin-left:0}to{margin-left:65%}}
+.cffase{margin:0;font-weight:700}
+@media (prefers-reduced-motion:reduce){.cfbarra i{animation-duration:4s}}

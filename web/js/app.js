@@ -80,11 +80,21 @@ function drawPulse() {
 }
 
 /* ---------------------------------------------------------------- inicio */
-export async function openXml(xml, name, slot) {
-  if (slot === 'b') { S.other = await eng('load', { xml }, 'b'); S.otherName = name || L('Otra build', 'Other build'); return S.other; }
-  S.b = await eng('load', { xml }); pila.length = 0; S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
+// Aviso de «cargando» mientras el motor abre una build
+let nCarga = 0, velo = null;
+export function cargando(on) {
+  nCarga = Math.max(0, nCarga + (on ? 1 : -1));
+  if (nCarga && !velo) { velo = h('div.velo', { role: 'status', 'aria-live': 'polite' }, h('div.velocaja', h('i.girando'), h('b', L('Abriendo la build…', 'Opening the build…')))); document.body.append(velo); }
+  else if (!nCarga && velo) { velo.remove(); velo = null; }
 }
-export async function openCode(code, slot, name) { const { xml } = await api('decode', { code }); return openXml(xml, name, slot); }
+export async function openXml(xml, name, slot) {
+  cargando(true);
+  try {
+    if (slot === 'b') { S.other = await eng('load', { xml }, 'b'); S.otherName = name || L('Otra build', 'Other build'); return S.other; }
+    S.b = await eng('load', { xml }); pila.length = 0; S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
+  } finally { cargando(false); }
+}
+export async function openCode(code, slot, name) { cargando(true); try { const { xml } = await api('decode', { code }); return await openXml(xml, name, slot); } finally { cargando(false); } }
 export function ayudaCodigo() {
   return h('details.mini', h('summary', L('¿De dónde saco el código?', 'Where do I get the code?')), h('ul',
     h('li', L('poe.ninja: abre un personaje y pulsa el botón para copiar su código de Path of Building. Vale para el tuyo y para el de otra persona.', 'poe.ninja: open a character and press the button that copies its Path of Building code. Works for yours or anyone else’s.')),
@@ -126,7 +136,7 @@ async function inicio() {
   const estado = h('span.hm-est.tenue.mini'), heroBox = h('div.hm-heroslot'), grid = h('div'), er = h('p.mal', { role: 'alert' });
   const pega = h('textarea.hm-in', { rows: 1, placeholder: matchMedia('(max-width: 760px)').matches ? L('Pega un código de build o un objeto', 'Paste a build code or an item') : L('Pega un código de build, un enlace de pobb.in o un objeto del juego (Ctrl+V)', 'Paste a build code, a pobb.in link or an in-game item (Ctrl+V)'), 'aria-label': L('Código de build u objeto', 'Build code or item'), onpaste: () => setTimeout(() => abrePegado(pega.value, er), 30), onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); abrePegado(pega.value, er); } } });
   const st = v => h('div.hm-st', [[L('Daño', 'Damage'), v?.dps], [L('Aguante', 'Toughness'), v?.ehp], [L('Vida', 'Life'), v?.life]].map(([k, x]) => h('span', h('small', k), h('b', x != null ? nf(x) : '—'))));
-  const abrir = async (b, src) => { try { const { xml } = await api('open', { path: b.path, src }); await openXml(xml, b.name); S.mine = !src; anotaBuild(); } catch (e) { fail(e); } };
+  const abrir = async (b, src) => { cargando(true); try { const { xml } = await api('open', { path: b.path, src }); await openXml(xml, b.name); S.mine = !src; anotaBuild(); } catch (e) { fail(e); } finally { cargando(false); } };
   const asc = b => b.asc && b.asc !== 'None' ? b.asc : b.class;
   const crafteoBox = h('div.hm-craft', h('div.hm-crin', h('span.hm-et.hm-etc', L('Crafteo', 'Crafting')), h('h2.hm-h', L('¿Te ha caído algo?', 'Did something drop?')), h('p.tenue', L('Pégalo y te digo qué orbes usar, con qué probabilidad y cuánto te costará. O fabrica uno desde cero.', 'Paste it and I tell you which orbs to use, the odds and the cost. Or make one from scratch.')),
       h('div.fila', { style: 'margin-top:14px;flex-wrap:wrap' }, h('button.pri', { onclick: () => { S.view = 'crafteo'; S.arg = null; view = null; refresh(); } }, L('Pegar un objeto', 'Paste an item')), h('button', { onclick: () => { S.view = 'crafteo'; S.arg = { nueva: true }; view = null; refresh(); } }, L('Fabricar desde una base', 'Make one from a base')))),

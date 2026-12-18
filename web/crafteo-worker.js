@@ -1,21 +1,30 @@
 import * as C from './crafteo-motor.js';
-let data, weights, sol, best, lik, ctx, startItem;
+let data, weights, sol, best, lik, ctx, startItem, lastSig = null;
 onmessage = e => {
   const m = e.data;
   try {
     if (m.t === 'data') { data = m.data; weights = m.weights; return; }
     if (m.t === 'solve') {
-      ctx = C.makeContext(data, weights, m.base, m.ilvl);
-      const price = n => m.prices ? (m.prices[n] ?? null) : 1;
-      startItem = m.start;
-      sol = C.makeSolver(ctx, m.targets, { price, unknownPrice: m.unknownPrice, basePrice: m.basePrice, start: m.start, restart: m.restart, ban: m.ban?.length ? n => m.ban.some(b => n.includes(b)) : null });
-      const ok = sol.S.some(s => s.done);
-      if (!ok) return postMessage({ t: 'res', id: m.id, impossible: true });
+      // misma petición que la anterior (p. ej. al pasar del paso 2 al 3): se reutiliza el cálculo ya hecho
+      const sig = JSON.stringify([m.base?.n, m.ilvl, m.targets, m.prices, m.unknownPrice, m.basePrice, m.start, m.restart, m.ban, m.uses]);
+      if (sig !== lastSig) {
+        postMessage({ t: 'prog', id: m.id, f: 'explora' });
+        ctx = C.makeContext(data, weights, m.base, m.ilvl);
+        const price = n => m.prices ? (m.prices[n] ?? null) : 1;
+        startItem = m.start; lastSig = null; sol = best = lik = null;
+        sol = C.makeSolver(ctx, m.targets, { price, unknownPrice: m.unknownPrice, basePrice: m.basePrice, start: m.start, restart: m.restart, ban: m.ban?.length ? n => m.ban.some(b => n.includes(b)) : null });
+        if (sol.S.some(s => s.done) && !sol.S[sol.s0].done) { postMessage({ t: 'prog', id: m.id, f: 'barata', n: sol.S.length }); best = sol.cheapest(); postMessage({ t: 'prog', id: m.id, f: 'prob' }); lik = sol.likeliest(m.uses); }
+        lastSig = sig;
+      }
+      if (!sol.S.some(s => s.done)) return postMessage({ t: 'res', id: m.id, impossible: true });
       if (sol.S[sol.s0].done) return postMessage({ t: 'res', id: m.id, done: true });
-      best = sol.cheapest(); lik = sol.likeliest(m.uses);
+      const cost = m.start ? best.V[sol.s0] : best.R + m.basePrice;
+      // en el paso «Qué quieres» solo hacen falta el coste y la probabilidad; las simulaciones esperan al paso siguiente
+      if (m.light) return postMessage({ t: 'res', id: m.id, light: true, states: sol.S.length, truncated: sol.truncated, cheap: { cost }, likely: { p: lik.P[sol.s0], uses: m.uses } });
+      postMessage({ t: 'prog', id: m.id, f: 'sim' });
       const opt = { start: m.start };
       const s1 = C.simulate(sol, best, { ...opt, runs: 3000, ms: 2500 }), s2 = C.simulate(sol, lik, { ...opt, runs: 4000, ms: 800 });
-      postMessage({ t: 'res', id: m.id, states: sol.S.length, truncated: sol.truncated, cheap: { cost: m.start ? best.V[sol.s0] : best.R + m.basePrice, sim: s1, guide: C.guide(sol, best) }, likely: { p: lik.P[sol.s0], sim: s2, guide: C.guide(sol, lik), uses: m.uses } });
+      postMessage({ t: 'res', id: m.id, states: sol.S.length, truncated: sol.truncated, cheap: { cost, sim: s1, guide: C.guide(sol, best) }, likely: { p: lik.P[sol.s0], sim: s2, guide: C.guide(sol, lik), uses: m.uses } });
     }
     if (m.t === 'estimate') {
       const c = C.makeContext(data, weights, m.base, m.ilvl), costs = [];

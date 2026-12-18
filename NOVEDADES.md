@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.0.0
+
+- Happy Exile pasa a ser la versión 1.0.
+- Al abrir una build aparece un indicador de «Abriendo la build…» mientras carga.
+
 ## 1.10.2
 
 - El crafteo ya no se queda «Calculando…» cuando pides muchos modificadores a la vez: con seis modificadores pasa de más de un minuto a unos 10 segundos, y con cuatro o cinco es casi instantáneo.

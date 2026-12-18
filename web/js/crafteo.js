@@ -12,9 +12,15 @@ import * as C from '../crafteo-motor.js';
 let W, wid = 0, waiting = {};
 const st = { paso: 1, max: 1, mode: 'igual', base: null, ilvl: 82, targets: [], start: null, basePrice: 1, res: null, tab: 'objetivo', route: 'cheap', uses: 10, ban: new Set(), item: null, log: [], spent: {}, solving: false, side: 'all', q: '' };
 function ask(m) {
-  if (!W) { W = new Worker('crafteo-worker.js', { type: 'module' }); W.postMessage({ t: 'data', data: D.crafteo, weights: D.pesos }); W.onmessage = e => { const f = waiting[e.data.id]; delete waiting[e.data.id]; f?.(e.data); }; }
+  if (!W) { W = new Worker('crafteo-worker.js', { type: 'module' }); W.postMessage({ t: 'data', data: D.crafteo, weights: D.pesos }); W.onmessage = e => { if (e.data.t === 'prog') return progreso(e.data); const f = waiting[e.data.id]; delete waiting[e.data.id]; f?.(e.data); }; }
   return new Promise((ok, no) => { const id = ++wid; waiting[id] = r => r.t === 'err' ? no(new Error(r.e)) : ok(r); W.postMessage({ ...m, id }); });
 }
+// Indicador de espera: círculo, tiempo transcurrido y fase del cálculo
+const FASES = { explora: ['Explorando las jugadas posibles…', 'Exploring the possible moves…'], barata: ['Buscando la ruta más barata…', 'Finding the cheapest route…'], prob: ['Calculando la probabilidad…', 'Working out the odds…'], sim: ['Comprobando con simulaciones…', 'Checking with simulations…'] };
+let fase = null, t0 = 0, tic = 0;
+function progreso(m) { fase = m.f; document.querySelectorAll('.cffase').forEach(e => { e.textContent = L(...FASES[fase]); }); }
+function empiezaEspera() { fase = 'explora'; t0 = Date.now(); clearInterval(tic); tic = setInterval(() => { const q = document.querySelectorAll('.cftiempo'); if (!q.length && !st.solving) return clearInterval(tic); const s = Math.round((Date.now() - t0) / 1000); q.forEach(e => { e.textContent = s + ' s'; }); }, 500); }
+const espera = (titulo, grande) => h('div.cfespera', { role: 'status', 'aria-live': 'polite' }, h('div.cfesp1', h('i.girando'), h(grande ? 'div.cfbig.tenue' : 'h2', titulo), h('span.cftiempo.tenue', Math.round((Date.now() - t0) / 1000) + ' s')), h('div.cfbarra', h('i')), h('p.cffase', L(...FASES[fase || 'explora'])), h('p.tenue.mini', L('Con cinco o seis modificadores puede tardar un poco. Puedes seguir mirando: se actualizará solo.', 'With five or six modifiers it can take a while. Keep looking around: it will update by itself.')));
 const ctxOf = () => C.makeContext(D.crafteo, D.pesos, st.base, st.ilvl);
 const BANS = [['Omen', 'Augurios', 'Omens'], ['Perfect', 'Orbes y esencias perfectos', 'Perfect orbs and essences'], ['Essence', 'Esencias', 'Essences'], ['Annulment', 'Anulación', 'Annulment'], ['Fracturing', 'Fractura', 'Fracturing']];
 const OM = { oSinCor: 0 };
@@ -74,12 +80,12 @@ export function crafteo(root, arg) {
   const solve = async () => {
     if (!vivos().length) { st.res = null; return draw(); } if (st.solving) { st.again = true; return; }
     st.start = st.own && st.mode === 'mejorar' && !st.corrupted ? st.own : null; st.hecho = vivos().slice();
-    st.solving = true; st.res = null; draw();
+    st.solving = true; st.res = null; empiezaEspera(); draw();
     const RE = S.prices?.exalted; let prices = null; if (RE) { prices = {}; for (const k in S.prices.items) prices[k] = S.prices.items[k].d * RE; }
-    try { const r = await ask({ t: 'solve', base: st.base, ilvl: st.ilvl, targets: vivos().map(t => ({ ids: idsT(t) })), prices, unknownPrice: RE ? RE / 4 : 1, basePrice: prices ? +st.basePrice || 0 : 1, start: st.start, restart: !st.start, ban: [...st.ban], uses: st.uses }); st.res = r; st.item = st.start ? { r: st.start.r, mods: st.start.mods.map(m => ({ ...m })) } : { r: 0, mods: [] }; st.log = []; st.spent = {}; st.advice = null; } catch (e) { fail(e); }
+    try { const r = await ask({ t: 'solve', base: st.base, ilvl: st.ilvl, targets: vivos().map(t => ({ ids: idsT(t) })), prices, unknownPrice: RE ? RE / 4 : 1, basePrice: prices ? +st.basePrice || 0 : 1, start: st.start, restart: !st.start, ban: [...st.ban], uses: st.uses, light: st.paso < 3 }); st.res = r; st.item = st.start ? { r: st.start.r, mods: st.start.mods.map(m => ({ ...m })) } : { r: 0, mods: [] }; st.log = []; st.spent = {}; st.advice = null; } catch (e) { fail(e); }
     st.solving = false; if (st.again) { st.again = false; return solve(); }
     const r = st.res; if (st.pegRaw && r) anotaObjeto({ raw: st.pegRaw, p: r.done ? L('ya está', 'done') : r.impossible ? '—' : r.likely.p >= .5 ? pct(r.likely.p, 0) : r.likely.p > 0 ? L(`1 de cada ${nf(1 / r.likely.p, 0)}`, `1 in ${nf(1 / r.likely.p, 0)}`) : '—', c: !r.done && !r.impossible && S.prices ? fmt(r.cheap.cost / S.prices.exalted) : '' });
-    if (S.view === 'crafteo') draw();
+    if (S.view === 'crafteo' && st.paso !== 1) draw(); // en el paso 1 no se redibuja: se borraría lo que se esté pegando
   };
   const price = m => m === '@base' ? (S.prices ? (+st.basePrice || 0) / S.prices.exalted : null) : matPrice(m);
 
@@ -221,7 +227,7 @@ export function crafteo(root, arg) {
   const tgtDe = (k, ids, extra) => { const f = F.find(f => f.fam === k); if (!f) return null; return { fam: k, side: f.side, g: f.g, des: !!f.des, opts: [{ fam: k, ids: ids || f.tiers.slice(0, Math.min(3, f.tiers.length)).map(x => x.id) }], ...extra }; };
   let tmr = 0; const pide = () => { clearTimeout(tmr); st.res = null; tmr = setTimeout(solve, 350); };
   const cambio = () => { pide(); draw(); };
-  const ir = n => { if (n > 1 && !st.base) return; if (n >= 3 && !vivos().length) return toast(L('Marca al menos un modificador que quieras.', 'Tick at least one modifier you want.'), true); st.paso = n; st.max = Math.max(st.max, n); if (n >= 3 && !st.res && !st.solving) solve(); draw(); root.scrollTop = 0; };
+  const ir = n => { if (n > 1 && !st.base) return; if (n >= 3 && !vivos().length) return toast(L('Marca al menos un modificador que quieras.', 'Tick at least one modifier you want.'), true); st.paso = n; st.max = Math.max(st.max, n); if (n >= 3 && (!st.res || st.res.light) && !st.solving) solve(); draw(); root.scrollTop = 0; };
   const PASOS = [['Tu objeto', 'Your item'], ['Qué quieres', 'What you want'], ['Cómo hacerlo', 'How to do it'], ['Probarlo', 'Try it']];
   const pasos = () => h('ol.cfst', PASOS.map(([es, en], i) => { const n = i + 1, hecho = n < st.paso, on = n === st.paso, puede = n <= st.max && (n === 1 || st.base); return [i ? h('i', { class: n <= st.paso ? 'ok' : '' }) : null, h('li', { class: on ? 'on' : hecho ? 'ok' : '' }, h('button', { disabled: !puede || on, 'aria-current': on ? 'step' : null, onclick: () => ir(n) }, h('span.n', hecho ? '✓' : String(n)), h('span.t', L(es, en))))]; }));
   const pie = (txt2, sig, fn) => h('div.cfpie', h('button', { onclick: () => ir(st.paso - 1) }, L('Atrás', 'Back')), h('span.tenue.mini', txt2 || ''), sig ? h('button.pri', { onclick: fn || (() => ir(st.paso + 1)) }, sig) : h('span'));
@@ -288,7 +294,7 @@ export function crafteo(root, arg) {
   function caja() {
     const r = st.res, P = !!S.prices, RE = S.prices?.exalted || 1;
     if (!vivos().length) return h('div.panel.cfprob', h('h2', L('Marca lo que quieres', 'Tick what you want')), h('p.tenue', L('Elige al menos un modificador y aquí verás la probabilidad y el coste.', 'Pick at least one modifier and you will see the odds and cost here.')));
-    if (!r) return h('div.panel.cfprob', { role: 'status' }, h('div.tenue.mini', L('Con lo que has marcado', 'With what you ticked')), h('div.cfbig.tenue', L('Calculando…', 'Working it out…')), h('p.tenue.mini', L('Con cinco o seis modificadores puede tardar unos segundos.', 'With five or six modifiers it can take a few seconds.')));
+    if (!r) return h('div.panel.cfprob', h('div.tenue.mini', L('Con lo que has marcado', 'With what you ticked')), espera(L('Calculando…', 'Working it out…'), true));
     if (r.done) return h('div.panel.cfprob', h('h2', L('Ya lo tiene todo', 'It already has everything')), h('p.tenue', L('Tu objeto ya cumple lo marcado. Pide un modificador más, quita niveles que no te valgan o elige «Fabricar uno nuevo».', 'Your item already meets what you ticked. Ask for one more modifier, drop tiers you do not accept, or choose “Make a new one”.')));
     if (r.impossible) return h('div.panel.cfprob', h('h2', L('Así no se puede', 'Not possible like this')), h('p.tenue', L('No hay forma de llegar a eso. Acepta más niveles, quita algún modificador o sube el nivel del objeto.', 'There is no way to get there. Accept more tiers, drop a modifier or raise the item level.')));
     const p = r.likely.p, frase = p >= .5 ? pct(p, 0) : p > 0 ? L(`1 de cada ${nf(1 / p, 1 / p < 10 ? 1 : 0)}`, `1 in ${nf(1 / p, 1 / p < 10 ? 1 : 0)}`) : L('casi nunca', 'almost never');
@@ -314,7 +320,7 @@ export function crafteo(root, arg) {
   function paso3() {
     const modo = st.own && !st.corrupted ? h('div.seg.cfmodo', [['mejorar', L('Mejorar el mío', 'Improve mine')], ['igual', L('Fabricar uno nuevo', 'Make a new one')]].map(([k, tx]) => h('button', { class: st.mode === k ? 'on' : '', 'aria-pressed': st.mode === k, onclick: () => { st.mode = k; st.res = null; solve(); } }, tx))) : null;
     return h('div', pasos(), h('div.cab', h('div', h('h1', L('¿Cómo lo hago?', 'How do I do it?')), h('p', st.mode === 'mejorar' ? L('Partiendo de tu objeto. Elige la ruta más barata o la más probable y sigue los pasos.', 'Starting from your item. Choose the cheapest or the likeliest route and follow the steps.') : L('Desde una base nueva. Elige la ruta más barata o la más probable y sigue los pasos.', 'From a new base. Choose the cheapest or the likeliest route and follow the steps.'))), modo),
-      st.solving || (!st.res && vivos().length) ? h('div.panel', { role: 'status', style: 'margin-bottom:22px' }, h('h2', L('Buscando la mejor forma de craftearlo…', 'Finding the best way to craft it…')), h('p.tenue', L('Con cinco o seis modificadores puede tardar unos segundos.', 'With five or six modifiers it can take a few seconds.'))) : h('div.rutas', rutas()),
+      st.solving || (!st.res && vivos().length) ? h('div.panel', { style: 'margin-bottom:22px' }, espera(L('Buscando la mejor forma de craftearlo…', 'Finding the best way to craft it…'))) : h('div.rutas', rutas()),
       st.caido && st.mode === 'mejorar' && !st.corrupted && st.recetas ? h('div', { style: 'margin-top:8px' }, h('h2', { style: 'margin-bottom:4px' }, L('O prueba suerte con pocos orbes', 'Or try your luck with a few orbs')), vistaRecetas(),
         st.orbes?.length ? [h('h3', { style: 'margin:22px 0 4px' }, L('Si le tiras un orbe ahora', 'If you use one orb now')), h('div.orbes', st.orbes.map(o => h('div.orbe', icon(C.MATS[o.a.orb]) || h('span'), h('b', N(C.MATS[o.a.orb])), h('small', { class: o.ok > .3 ? 'bien' : '' }, o.a.k === 'annul' ? L('Quita un modificador al azar', 'Removes a random modifier') : o.ok ? L('Sale algo bueno ', 'Something good ') + veces(o.ok) : L('Casi nunca sale algo bueno', 'Almost never something good')), h('small', { class: o.mal > .25 ? 'mal' : '' }, [matPrice(C.MATS[o.a.orb]) != null && fmt(matPrice(C.MATS[o.a.orb])), o.mal > 0 && L(`pierdes uno bueno: ${pct(o.mal, 0)}`, `lose a good one: ${pct(o.mal, 0)}`)].filter(Boolean).join(' · ')))))] : null) : null,
       pie(S.prices ? L('Precios de poe.ninja', 'Prices from poe.ninja') : '', L('Probarlo sin gastar', 'Try it for free'), () => { st.item = null; st.log = []; st.spent = {}; ir(4); }));
@@ -326,7 +332,12 @@ export function crafteo(root, arg) {
     const y = root.scrollTop;
     if (leyendo) return fill(root, pasos(), h('div.panel', { role: 'status' }, h('h2', L('Leyendo tu objeto…', 'Reading your item…'))));
     if (st.base && !F) recalc();
-    if (!st.base || st.paso === 1) { fill(root, pickBase()); return; }
+    if (!st.base || st.paso === 1) {
+      const t = root.querySelector('.cfpega textarea'), v = t?.value, foco = t && document.activeElement === t; // lo pegado no se pierde si algo redibuja
+      fill(root, pickBase());
+      const n = root.querySelector('.cfpega textarea'); if (n && v) { n.value = v; if (foco) n.focus(); }
+      return;
+    }
     fill(root, st.paso === 2 ? paso2() : st.paso === 3 ? paso3() : paso4());
     root.scrollTop = y;
   };

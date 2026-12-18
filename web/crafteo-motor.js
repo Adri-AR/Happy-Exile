@@ -332,7 +332,7 @@ export function makeSolver(ctx, targets, opts) {
   }
   // exploración de estados alcanzables
   const S = [], idx = new Map();
-  const visit = s => { const k = enc(s); let i = idx.get(k); if (i === undefined) { i = S.length; idx.set(k, i); S.push({ s, k, done: done(s), acts: null }); } return i; };
+  const visit = (s, key) => { const k = key ?? enc(s); let i = idx.get(k); if (i === undefined) { i = S.length; idx.set(k, i); S.push({ s, k, done: done(s), acts: null }); } return i; };
   const fresh = { t: Array(n).fill(0), p: 0, s: 0, r: 0, c: 0, f: 0, d: 0 };
   const s0 = visit(start ? abstract(start) : fresh); let iFresh = restart ? visit(fresh) : -1;
   const MAXS = opts.maxStates || 60000; let truncated = false;
@@ -344,7 +344,7 @@ export function makeSolver(ctx, targets, opts) {
     S[i].acts = acts.filter(({ a }) => !opts.ban || a.k === 'restart' || !Object.keys(actionCost(ctx, a)).some(opts.ban)).map(({ a, out }) => {
       const mats = actionCost(ctx, a); let c = 0, unknown = false;
       for (const m in mats) { const v = price(m); if (v == null) { unknown = true; c += opts.unknownPrice || 1; } else c += v * mats[m]; }
-      return { a, mats, c: Math.max(c, 1e-9), unknown, to: out.map(o => visit(o[0])), p: out.map(o => o[1]) };
+      return { a, mats, c: Math.max(c, 1e-9), unknown, to: out.map(o => visit(o[0], o[2])), p: out.map(o => o[1]) };
     });
   }
   const N = S.length;
