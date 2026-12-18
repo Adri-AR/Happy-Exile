@@ -24,7 +24,9 @@ export async function act(cmd, p) {
   catch (e) { fail(e); return null; }
   finally { S.busy--; holder?.classList.remove('trab'); }
 }
-export function go(v, arg) { view?.fin?.(); document.querySelectorAll('.globo').forEach(e => e.remove()); S.view = v; S.arg = arg; view = null; refresh(); }
+// Secciones visitadas, para que el botón «atrás» del móvil o del navegador vuelva a la anterior
+const pila = [];
+export function go(v, arg, atras) { if (!atras && S.view && S.view !== v) { pila.push(S.view); if (pila.length > 30) pila.shift(); } view?.fin?.(); document.querySelectorAll('.globo').forEach(e => e.remove()); S.view = v; S.arg = arg; view = null; refresh(); }
 export function saveCfg() { api('settings', { ...cfg }).catch(() => {}); }
 export function refresh() {
   if (!S.b && S.view !== 'crafteo') return inicio();
@@ -80,7 +82,7 @@ function drawPulse() {
 /* ---------------------------------------------------------------- inicio */
 export async function openXml(xml, name, slot) {
   if (slot === 'b') { S.other = await eng('load', { xml }, 'b'); S.otherName = name || L('Otra build', 'Other build'); return S.other; }
-  S.b = await eng('load', { xml }); S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
+  S.b = await eng('load', { xml }); pila.length = 0; S.rev = (S.rev || 0) + 1; S.prev = null; S.name = name || ''; S.mine = false; S.dirty = false; S.saved = xml; S.view = 'resumen'; view = null; refresh();
 }
 export async function openCode(code, slot, name) { const { xml } = await api('decode', { code }); return openXml(xml, name, slot); }
 export function ayudaCodigo() {
@@ -208,6 +210,21 @@ function ventanaVersion() {
 }
 
 addEventListener('beforeunload', e => { if (S.dirty) e.preventDefault(); });
+// Botón «atrás»: dentro de Happy Exile cierra la ventana abierta, el menú o vuelve a la sección anterior,
+// en vez de salir de la página. Solo sale si ya estás en la pantalla de inicio.
+if (WEB) {
+  history.replaceState({ he: 0 }, ''); history.pushState({ he: 1 }, '');
+  addEventListener('popstate', () => {
+    const dl = [...document.querySelectorAll('dialog[open]')].pop();
+    let hecho = true;
+    if (dl) dl.close();
+    else if (navEl?.classList.contains('abierto')) navEl.classList.remove('abierto');
+    else if ($('.marco') && pila.length) go(pila.pop(), null, true);
+    else if ($('.marco') && S.b) { pila.length = 0; inicio(); }
+    else hecho = false;
+    if (hecho) history.pushState({ he: 1 }, ''); else history.back();
+  });
+}
 /** Solo una ventana a la vez: la segunda avisa y no carga nada. */
 async function soloUna() {
   if (!navigator.locks) return;

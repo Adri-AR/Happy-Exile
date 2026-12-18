@@ -122,8 +122,8 @@ export function gemDot(g) { const d = () => h('span.pt', { class: 'c' + (g.color
 
 /* ---- ventanas ---- */
 export function dialog(title, body, { big: gr, buttons = [], onclose } = {}) {
-  const d = h('dialog', { class: gr ? 'gr' : '' }, title && h('h2', { style: 'margin-bottom:12px' }, title), body);
   const close = () => { d.close(); };
+  const d = h('dialog', { class: gr ? 'gr' : '' }, h('div.dcab', title ? h('h2', title) : h('span'), h('button.cerrarx', { onclick: close, 'aria-label': L('Cerrar', 'Close'), title: L('Cerrar', 'Close') }, '✕')), body);
   d.addEventListener('close', () => { d.remove(); onclose?.(); });
   d.append(h('div.pie', buttons.map(b => h('button', { class: b.pri ? 'pri' : '', onclick: async () => { if (await b.do?.(close) !== false) close(); } }, b.t)), h('button', { onclick: close }, buttons.length ? L('Cancelar', 'Cancel') : L('Cerrar', 'Close'))));
   document.body.append(d); d.showModal();

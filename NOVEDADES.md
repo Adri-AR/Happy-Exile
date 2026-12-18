@@ -1,5 +1,12 @@
 # Novedades
 
+## 1.8.5
+
+- Móvil: en Precio, el total sale arriba del todo.
+- Móvil: en el árbol, el panel de puntos y ascendencia empieza plegado abajo; tócalo para abrirlo.
+- Todas las ventanas tienen una ✕ para cerrarlas, siempre a la vista, y en el móvil los botones de abajo no se pierden al desplazarte.
+- Versión web: el botón «atrás» del móvil o del navegador cierra la ventana abierta o vuelve a la sección anterior, en vez de salir de la página.
+
 ## 1.8.4
 
 - Versión web en el móvil, con un diseño propio: barra de arriba compacta (deshacer, guardar y un menú con lo demás), menú de secciones desplegable y pantallas a una columna.
