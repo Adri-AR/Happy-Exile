@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.8.1
+
+- Precio: ahora se ve en grande el precio aproximado de toda la build y, en pequeño, lo que está asegurado con precio de mercado. Los objetos sin precio exacto se estiman por los más parecidos, así que ya no queda ninguno vacío.
+
 ## 1.8.0
 
 - **Versión web**: Happy Exile funciona también en el navegador, sin descargar nada, gratis y para todo el mundo. Todo se calcula en tu propio navegador; las builds se guardan en él (usa «Compartir» para tener copia).
