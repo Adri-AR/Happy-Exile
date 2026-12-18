@@ -136,9 +136,9 @@ async function inicio() {
     h('div.hm-top', heroBox, crafteoBox),
     h('div.hm-pega', pega, h('button.pri', { onclick: () => abrePegado(pega.value, er) }, L('Abrir', 'Open'))), er,
     grid,
-    h('div.hm-feed', h('div', h('b', L('¿Algo que mejorar o un fallo?', 'Something to improve or a bug?')), h('span.tenue', L(' Cuéntamelo: leo todos los mensajes.', ' Tell me: I read every message.'))),
-      h('div.fila', h('a.boton.pri', { href: `mailto:${CORREO}?subject=${encodeURIComponent('Happy Exile: sugerencia')}`, target: '_blank', rel: 'noopener', onclick: e => { if (!WEB) { e.preventDefault(); api('abrir', { url: e.currentTarget.href }).catch(() => toast(CORREO)); } } }, L('Enviar sugerencia', 'Send feedback')), h('button', { onclick: () => { navigator.clipboard?.writeText(CORREO).then(() => toast(L('Correo copiado.', 'Email copied.')), () => toast(CORREO)); } }, L('Copiar correo', 'Copy email')), h('span.tenue.mini', CORREO))),
-    h('div.hm-pie.tenue.mini', h('span', h('b', L('¿Sabías que…? ', 'Did you know? ')), T.t + '. ' + T.d), verEl))));
+    h('div.hm-pie.tenue.mini', h('span', h('b', L('¿Sabías que…? ', 'Did you know? ')), T.t + '. ' + T.d), verEl),
+    h('div.hm-feed', h('span', h('b', L('¿Algo que mejorar o un fallo? ', 'Something to improve or a bug? ')), L('Cuéntamelo, leo todos los mensajes.', 'Tell me, I read every message.')),
+      h('span.hm-fl', h('a', { href: `mailto:${CORREO}?subject=${encodeURIComponent('Happy Exile: sugerencia')}`, target: '_blank', rel: 'noopener', onclick: e => { if (!WEB) { e.preventDefault(); api('abrir', { url: e.currentTarget.href }).catch(() => toast(CORREO)); } } }, L('Enviar sugerencia', 'Send feedback')), ' · ', h('a', { href: '#', onclick: e => { e.preventDefault(); navigator.clipboard?.writeText(CORREO).then(() => toast(L('Correo copiado.', 'Email copied.')), () => toast(CORREO)); } }, L('Copiar correo', 'Copy email')), ' · ', CORREO)))));
   // estado de precios (sin bloquear)
   (async () => { try { const p = S.prices || await cargarPrecios(); if (p?.league) fill(estado, h('i.hm-pt'), `${p.league} · ${L('precios', 'prices')} ${hace(p.time * 1000)}`); } catch { } })();
   try {

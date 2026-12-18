@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.10.1
+
+- El apartado de sugerencias ahora es una línea discreta en el pie de la portada.
+
 ## 1.10.0
 
 - Portada nueva: arriba, la última build que abriste («Sigue donde lo dejaste») con su daño, aguante y vida, y al lado el crafteo, con los últimos objetos que miraste para retomarlos de un clic.
