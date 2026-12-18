@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.3
+
+- La opción de Momentum en «Situación de combate» ahora está en español y se llama «Te mueves al lanzar (Momentum)».
+
 ## 1.0.2
 
 - En «Gemas compatibles» ya se puede buscar una gema por su nombre.
