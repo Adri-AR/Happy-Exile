@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.2
+
+- En «Gemas compatibles» ya se puede buscar una gema por su nombre.
+
 ## 1.0.1
 
 - El crafteo reutiliza la búsqueda mientras no la cambies: pasar del paso 2 al 3 y volver ya no recalcula, y el paso 3 se va adelantando mientras miras el 2.
