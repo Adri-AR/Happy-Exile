@@ -329,6 +329,38 @@ H.set = function(p) return mutate(function()
 	elseif p.kind == "config" then build.configTab:SetActiveConfigSet(p.id) end
 end) end
 
+-- iguala tu árbol a otro: quita lo que sobra y coloca cada nodo en su sitio (normal o juego de armas)
+H.applyTree = function(p) return mutate(function()
+	local s = build.spec
+	for _, id in ipairs(p.rm or {}) do
+		local n = s.nodes[id]
+		if n and n.alloc then s:DeallocNode(n) end
+	end
+	local pend, hecho = {}, {}
+	for _, x in ipairs(p.add or {}) do pend[#pend + 1] = x end
+	local n_set = build.itemsTab:GetWeaponSetCount()
+	local progreso = true
+	while progreso do
+		progreso = false
+		for k, x in ipairs(pend) do
+			if not hecho[k] then
+				local n = s.nodes[x.id]
+				if not n or n.alloc then hecho[k] = true
+				else
+					local m = math.floor(tonumber(x.mode) or 0)
+					if m < 0 or m > n_set then m = 0 end
+					s.allocMode = m
+					local ok = pcall(function() if n.path then s:AllocNode(n) end end)
+					s.allocMode = 0
+					if ok and n.alloc then hecho[k] = true; progreso = true end
+				end
+			end
+		end
+	end
+	s.allocMode = 0
+	s:AddUndoState()
+end) end
+
 -- juego de armas activo (con el que se calcula todo)
 H.weaponSet = function(p) return mutate(function()
 	local it = build.itemsTab

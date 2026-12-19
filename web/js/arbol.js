@@ -3,6 +3,8 @@ import { act, go } from './app.js';
 import { claseUrl } from './visual.js';
 const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
 const SETC = ['', '#ff3b50', '#33ff77', '#40a0ff'], SETNOM = ['', 'rojo', 'verde', 'azul'];
+const CATC = c => c < 0 ? '#9aa4c0' : c === 0 ? '#f0b452' : SETC[c];
+const CATN = c => c < 0 ? L('nada', 'none') : c === 0 ? L('normal', 'normal') : ['', 'I', 'II', 'III'][c];
 const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
 const img = {}; const load = n => img[n] || (img[n] = new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[n + '!'] = i; ok(i); }; i.onerror = no; i.src = 'img/' + n; }));
 let cam = null;
@@ -30,7 +32,7 @@ export function arbol(root) {
   const asa = h('button.asa.solomovil', { 'aria-expanded': 'false', onclick: () => { const p = root.classList.toggle('plegado'); asa.setAttribute('aria-expanded', String(!p)); } }), info = h('div'), sug = h('div'), globo = h('div.globo', { hidden: true });
   const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(G.V.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
   const count = h('div.tenue.mini');
-  let modo = S.modoSet || 0, sets = {}, match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
+  let modo = S.modoSet || 0, sets = {}, osets = {}, diff = new Map(), match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
   if (matchMedia('(max-width: 760px)').matches) root.classList.add('plegado');
   fill(root, cv, h('div.sobre.izq', asa, info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
   const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
@@ -57,30 +59,32 @@ export function arbol(root) {
     cx.strokeStyle = co('farol', '#f0b452'); cx.lineWidth = Math.max(8, 1.5 / cam.z); cx.globalAlpha = .45; cx.stroke(); cx.globalAlpha = 1;
     if (cam.z > .025) { cx.fillStyle = '#f6e7c4'; cx.shadowColor = '#000c'; cx.shadowBlur = 8; cx.textAlign = 'center'; cx.textBaseline = 'middle'; const fs = Math.max(80, 15 / cam.z); cx.font = `700 ${fs}px Alegreya, serif`; cx.globalAlpha = .9;
       if (S.b.asc) cx.fillText(`${N(S.b.asc)} · ${S.b.points.asc}/8`, 0, -HUECO - 40 - fs * .9); else cx.fillText(L('Elige tu ascendencia en el panel', 'Pick your ascendancy in the panel'), 0, 0); cx.globalAlpha = 1; cx.shadowBlur = 0; }
-    const styles = [[co('rama', '#4a587c'), lw], ['#f0b452', lw * 1.7], ['#ffe2a6', lw * 1.7], ['#f08a76', lw * 1.7], ['#19e6e6', lw * 1.5], ...[1, 2, 3].map(i => [SETC[i], lw * 1.9])], P = styles.map(() => new Path2D());
+    const styles = [[co('rama', '#4a587c'), lw], ['#f0b452', lw * 1.7], ['#ffe2a6', lw * 1.7], ['#f08a76', lw * 1.7], ['#8fa6e0', lw * 1.5], ...[1, 2, 3].map(i => [SETC[i], lw * 1.9]), ...[0, 1, 2, 3].map(i => [CATC(i), lw * 1.6])], P = styles.map(() => new Path2D());
     for (const e of G.E) {
       const a = nodo(e[0]), b = nodo(e[1]); if (!vis(a) || !vis(b) || (!inV(a) && !inV(b))) continue;
       const A = alloc.has(a.i), B = alloc.has(b.i); let s = 0;
-      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : (sets[a.i] || sets[b.i]) && !a.a ? 4 + Math.max(sets[a.i] || 0, sets[b.i] || 0) : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = modo && !a.a ? 4 + modo : 2; else if (other && other.has(a.i) && other.has(b.i)) s = 4;
+      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : (sets[a.i] || sets[b.i]) && !a.a ? 4 + Math.max(sets[a.i] || 0, sets[b.i] || 0) : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = modo && !a.a ? 4 + modo : 2; else if (other && other.has(a.i) && other.has(b.i)) s = 8 + Math.max(osets[a.i] || 0, osets[b.i] || 0);
       const p = P[s];
       if (e.length > 2) { const r = Math.hypot(a.x - e[2], a.y - e[3]); let t0 = Math.atan2(a.y - e[3], a.x - e[2]), t1 = Math.atan2(b.y - e[3], b.x - e[2]), d = t1 - t0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; p.moveTo(a.x, a.y); p.arc(e[2], e[3], r, t0, t0 + d, d < 0); }
       else { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); }
     }
-    styles.forEach(([c, w], i) => { cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(P[i]); });
+    styles.forEach(([c, w], i) => { cx.strokeStyle = c; cx.lineWidth = w; if (i >= 8) cx.setLineDash([w * 2.2, w * 1.6]); cx.stroke(P[i]); if (i >= 8) cx.setLineDash([]); });
     const sk = img['skills.webp!'], fr = img['frame.webp!'], I = T.sprites.icons;
     for (const n of G.V) {
       if (!R[n.t] || !vis(n) || !inV(n)) continue;
       const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1) * (n.dentro ? Math.max(.85, G.k) : 1), dim = match && !match.has(n.i);
       cx.globalAlpha = dim ? .22 : 1;
-      if (far || !sk) { cx.fillStyle = on ? '#f0b452' : can ? '#ffe2a6' : other?.has(n.i) ? '#19e6e6' : n.t === 'Normal' ? co('nudo', '#5b6a90') : co('nudo2', '#8c9cc6'); cx.beginPath(); cx.arc(n.x, n.y, r * (n.t === 'Normal' ? .8 : 1), 0, 7); cx.fill(); }
+      if (far || !sk) { cx.fillStyle = on ? '#f0b452' : can ? '#ffe2a6' : diff.has(n.i) ? '#d9e2ff' : n.t === 'Normal' ? co('nudo', '#5b6a90') : co('nudo2', '#8c9cc6'); cx.beginPath(); cx.arc(n.x, n.y, r * (n.t === 'Normal' ? .8 : 1), 0, 7); cx.fill(); }
       else {
         const ic = I[(over[n.i]?.icon) || n.c]; if (!on && !can) cx.globalAlpha *= .62;
         if (ic && n.t !== 'Socket') { cx.save(); cx.beginPath(); cx.arc(n.x, n.y, r * .8, 0, 7); cx.clip(); cx.drawImage(sk, ic[1], ic[2], ic[3], ic[4], n.x - r * .8, n.y - r * .8, r * 1.6, r * 1.6); cx.restore(); }
         cx.globalAlpha = dim ? .22 : 1; const f = I[(FR[n.t] || FR.Normal)[on ? 2 : can ? 1 : 0]]; if (f) { const g = n.t === 'Keystone' ? 1.28 : 1.22; cx.drawImage(fr, f[1], f[2], f[3], f[4], n.x - r * g, n.y - r * g, r * g * 2, r * g * 2); }
       }
       cx.globalAlpha = 1;
-      const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : can && modo && !n.a ? SETC[modo] : other && alloc.has(n.i) && !other.has(n.i) && !granted.has(n.i) && n.t !== 'ClassStart' ? '#ff4fd8' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#19e6e6' : null;
-      if (ring) { const cmp = ring === '#19e6e6' || ring === '#ff4fd8'; cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); if (cmp) cx.setLineDash([r * .55, r * .4]); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); if (cmp) cx.setLineDash([]); }
+      const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : can && modo && !n.a ? SETC[modo] : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : null;
+      if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
+      const d = diff.get(n.i);
+      if (d) { const rr = r * 1.55 + 3 / cam.z; cx.lineWidth = Math.max(13, 3.4 / cam.z); for (const [lado, cat] of [[0, d.a], [1, d.b]]) { cx.strokeStyle = CATC(cat); cx.setLineDash(cat < 0 ? [r * .45, r * .35] : []); cx.beginPath(); cx.arc(n.x, n.y, rr, lado ? -Math.PI / 2 : Math.PI / 2, lado ? Math.PI / 2 : Math.PI * 1.5); cx.stroke(); } cx.setLineDash([]); }
     }
   }
   const at = e => { const r = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z; let b = null, bd = 1e9; for (const n of G.V) { if (!R[n.t] || !vis(n)) continue; const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(R[n.t] * 1.1, 7 / cam.z); if (d < lim && d < bd) { bd = d; b = n; } } return b; };
@@ -138,6 +142,24 @@ export function arbol(root) {
   };
   // Apartado de ascendencia: elegirla, ver puntos y qué nodos te dan más
   let ascSug = null, ascRev = NaN;
+  const panelDif = () => {
+    const lista = [...diff].map(([i, d]) => ({ n: D.nodo.get(i), ...d })).filter(x => x.n);
+    const quitar = lista.filter(x => x.a >= 0 && x.b < 0), poner = lista.filter(x => x.a < 0 && x.b >= 0), mover = lista.filter(x => x.a >= 0 && x.b >= 0);
+    const ver = ns => { const q = ns.map(x => x.n); hi = new Set(q.map(x => x.i)); const m = bounds(q); fit(q.length > 1 ? q : [{ x: q[0].x - 500, y: q[0].y - 500 }, { x: q[0].x + 500, y: q[0].y + 500 }], 260); update(); };
+    const pares = {}; for (const x of mover) { const k = x.a + '>' + x.b; (pares[k] = pares[k] || []).push(x); }
+    const chip = cat => h('span', { style: `display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:5px;border:2px ${cat < 0 ? 'dashed' : 'solid'} ${CATC(cat)};font-size:12px;font-weight:500` }, cat < 0 ? '–' : cat === 0 ? 'N' : CATN(cat));
+    const fila = (txt, ns, ico) => ns.length ? h('div.fila.entre', { style: 'margin:4px 0' }, h('span.fila', { style: 'gap:6px' }, ico, h('span', txt, ' ', h('b', String(ns.length)))), h('button.mini', { onclick: () => ver(ns) }, L('Ver', 'Show'))) : null;
+    const igualar = () => {
+      const rm = [...quitar, ...mover].map(x => x.n.i), add = [...poner, ...mover].map(x => ({ id: x.n.i, mode: x.b }));
+      dialog(L('Igualar mi árbol', 'Match my tree'), h('div.col', h('p', L(`Voy a quitar ${quitar.length} nodos, cambiar de sitio ${mover.length} y añadir ${poner.length}.`, `I will remove ${quitar.length} nodes, move ${mover.length} and add ${poner.length}.`)), h('p.mini.tenue', L('Es un solo paso: puedes deshacerlo con Deshacer. Si algún nodo no se puede coger (por ejemplo por faltar puntos o por otra ascendencia), se queda como está.', 'It is a single step: you can undo it. Any node that cannot be taken stays as it is.'))), { buttons: [{ t: L('Igualar', 'Match'), pri: true, do: async () => { await act('applyTree', { rm, add }); } }] });
+    };
+    if (!lista.length) return h('div.panel.mini', { style: 'margin-bottom:10px' }, L('Los dos árboles son iguales, también en los juegos de armas.', 'Both trees are the same, weapon sets included.'));
+    return h('div.panel.mini', { style: 'margin-bottom:10px' },
+      h('p.tenue', { style: 'margin:0 0 6px' }, L('Cada nodo que cambia lleva un aro partido: la mitad izquierda es lo que tienes tú y la derecha lo que tiene el otro. Punteado = no lo tiene.', 'Each differing node has a split ring: left half is yours, right half is the other build’s. Dashed = not taken.')),
+      fila(L('Quitar', 'Remove'), quitar, chip(-1)), fila(L('Añadir', 'Add'), poner, chip(-1)),
+      Object.entries(pares).map(([k, ns]) => { const [a, b] = k.split('>').map(Number); return fila(L('Mover', 'Move'), ns, h('span.fila', { style: 'gap:3px' }, chip(a), '→', chip(b))); }),
+      h('div.fila', { style: 'margin-top:8px;gap:6px;flex-wrap:wrap' }, h('button.li.mini', { onclick: () => ver(lista) }, L('Ver todos', 'Show all')), h('button.mini', { onclick: igualar }, L('Igualar mi árbol a este', 'Match my tree to this'))));
+  };
   const SETN = [L('Normales', 'Normal'), L('Armas I', 'Weapons I'), L('Armas II', 'Weapons II'), L('Armas III', 'Weapons III')], ROMS = ['', 'I', 'II', 'III'];
   const panelSet = (b, p) => {
     const n = b.nsets || 2, cnt = [p.used - (p.w1 + p.w2 + p.w3), p.w1, p.w2, p.w3];
@@ -160,12 +182,14 @@ export function arbol(root) {
             !ascSug ? h('p.mini.tenue', L('Midiendo…', 'Measuring…')) : ascSug.length ? h('div.lista', ascSug.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: () => act('node', { id: x.id }), onmouseenter: () => { eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); } }, h('span', N(x.name), h('small', L(`${x.cost} ${x.cost === 1 ? 'punto' : 'puntos'}`, `${x.cost} ${x.cost === 1 ? 'point' : 'points'}`))), h('b.sube', '+' + pct(x.dps > x.ehp ? x.dps : x.ehp), h('small', x.dps > x.ehp ? L(' daño', ' dmg') : L(' aguante', ' tough')))))) : h('p.mini.tenue', L('Ningún nodo cercano mejora el daño o el aguante medidos; mira sus efectos en el árbol.', 'No nearby node improves measured damage or toughness; check their effects on the tree.'))] : h('p.mini.tenue', { style: 'margin-top:6px' }, L('Has usado los 8 puntos.', 'You have used all 8 points.'))));
   };
   const update = () => {
-    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; path = new Set(); deps = new Set();
+    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; diff = new Map(); osets = S.other?.tree.sets || {};
+    if (other) { const os = osets, cat = (al, st, i) => al.has(i) ? (st[i] || 0) : -1; for (const n of T.nodes) { if (n.t === 'ClassStart' || n.t === 'AscendClassStart' || granted.has(n.i) || (n.a && n.a !== b.asc) || !R[n.t]) continue; const a = cat(alloc, sets, n.i), bb = cat(other, os, n.i); if (a !== bb) diff.set(n.i, { a, b: bb }); } }
+    path = new Set(); deps = new Set();
     const p = b.points, sh = p.w1 + p.w2 + p.w3 - Math.max(p.w1, p.w2, p.w3);
     fill(asa, h('span', L('Puntos', 'Points'), ' ', h('b', `${p.used - sh}`)), b.asc ? h('span', N(b.asc), ' ', h('b', `${p.asc}/8`)) : h('span', L('Sin ascendencia', 'No ascendancy')), h('span.flecha', '▴'));
     fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), panelSet(b, p),
-      h('div.fila', { style: 'margin-bottom:10px' }, h('button', { onclick: () => suggest('dps') }, L('Más daño', 'More damage')), h('button', { onclick: () => suggest('def') }, L('Más aguante', 'More toughness'))), S.other ? h('label.fila.mini', { style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: !!S.showOther, onchange: e => { S.showOther = e.target.checked; update(); } }), L('Ver en turquesa el árbol de «', 'Show in cyan the tree of “') + S.otherName + L('»', '”')) : '',
-      S.other && S.showOther ? (() => { const quita = [...alloc].filter(i => !other.has(i) && !granted.has(i)).map(i => D.nodo.get(i)).filter(n => n && n.t !== 'ClassStart' && n.t !== 'AscendClassStart'), pon = [...other].filter(i => !alloc.has(i)).map(i => D.nodo.get(i)).filter(n => n && n.t !== 'ClassStart' && n.t !== 'AscendClassStart'); return h('div.panel.mini', { style: 'margin-bottom:10px' }, h('div', h('span', { style: 'color:#19e6e6' }, '◌ '), L(`Turquesa: ${pon.length} nodos que él tiene y tú no.`, `Cyan: ${pon.length} nodes it has and you do not.`)), h('div', h('span', { style: 'color:#ff4fd8' }, '◌ '), L(`Rosa: ${quita.length} nodos tuyos que él no tiene (los que te sobran).`, `Pink: ${quita.length} nodes of yours it does not have (the ones you could drop).`)), quita.length ? h('button.li.mini', { style: 'margin-top:6px', onclick: () => { const n = quita[0]; hi = new Set(quita.map(x => x.i)); fit([{ x: n.x - 600, y: n.y - 600 }, { x: n.x + 600, y: n.y + 600 }], 200); update(); } }, L('Ir a los que sobran', 'Go to the ones to drop')) : null); })() : null,
+      h('div.fila', { style: 'margin-bottom:10px' }, h('button', { onclick: () => suggest('dps') }, L('Más daño', 'More damage')), h('button', { onclick: () => suggest('def') }, L('Más aguante', 'More toughness'))), S.other ? h('label.fila.mini', { style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: !!S.showOther, onchange: e => { S.showOther = e.target.checked; update(); } }), L('Comparar con el árbol de «', 'Compare with the tree of “') + S.otherName + L('»', '”')) : '',
+      S.other && S.showOther ? panelDif() : null,
       S.other ? h('button', { style: 'margin-bottom:10px', onclick: () => go('comparar') }, '← ' + L('Volver a la comparación', 'Back to the comparison')) : null,
       panelAsc(),
       cfg.mode === 'adv' ? h('button.li.mini', { onclick: () => { hi = new Set(); act('resetTree'); } }, L('Vaciar el árbol', 'Clear the tree')) : '');

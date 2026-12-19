@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.0.9
+- Al comparar árboles, cada punto que cambia lleva un aro partido: la mitad izquierda es lo que tienes tú y la derecha lo que tiene la otra build (gris punteado = no lo tiene, dorado = normal, rojo/verde/azul = set de armas I/II/III).
+- El panel de comparación lista qué quitar, qué añadir y qué mover entre normal y sets, con botón "Ver" y "Igualar mi árbol a este".
+- Los caminos de la otra build salen con el color de su set.
+
 ## 1.0.8
 
 - Al comparar árboles, los nodos que te faltan salen con aro turquesa a rayas y los que te sobran con aro rosa a rayas, para no confundirlos con los colores de los juegos de armas (que siguen en continuo: I rojo, II verde, III azul).
