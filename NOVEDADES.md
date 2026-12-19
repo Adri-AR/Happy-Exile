@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.8
+
+- Al comparar árboles, los nodos que te faltan salen con aro turquesa a rayas y los que te sobran con aro rosa a rayas, para no confundirlos con los colores de los juegos de armas (que siguen en continuo: I rojo, II verde, III azul).
+
 ## 1.0.7
 
 - Juegos de armas con los mismos colores que en el juego: I en rojo, II en verde (y III en azul). Los nodos, los caminos entre nodos y la vista previa al pasar el ratón toman el color del juego que tengas elegido.
