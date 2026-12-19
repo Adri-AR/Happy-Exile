@@ -4,6 +4,7 @@ import { claseUrl } from './visual.js';
 const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
 const SETC = ['', '#ff3b50', '#33ff77', '#40a0ff'], SETNOM = ['', 'rojo', 'verde', 'azul'];
 const CATC = c => c < 0 ? '#9aa4c0' : c === 0 ? '#f0b452' : SETC[c];
+const CATN2 = c => c < 0 ? '–' : c === 0 ? 'N' : ['', 'I', 'II', 'III'][c];
 const CATN = c => c < 0 ? L('nada', 'none') : c === 0 ? L('normal', 'normal') : ['', 'I', 'II', 'III'][c];
 const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
 const img = {}; const load = n => img[n] || (img[n] = new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[n + '!'] = i; ok(i); }; i.onerror = no; i.src = 'img/' + n; }));
@@ -32,7 +33,7 @@ export function arbol(root) {
   const asa = h('button.asa.solomovil', { 'aria-expanded': 'false', onclick: () => { const p = root.classList.toggle('plegado'); asa.setAttribute('aria-expanded', String(!p)); } }), info = h('div'), sug = h('div'), globo = h('div.globo', { hidden: true });
   const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(G.V.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
   const count = h('div.tenue.mini');
-  let modo = S.modoSet || 0, sets = {}, osets = {}, diff = new Map(), match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
+  let flt = S.difFlt || 'todos', modo = S.modoSet || 0, sets = {}, osets = {}, diff = new Map(), match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
   if (matchMedia('(max-width: 760px)').matches) root.classList.add('plegado');
   fill(root, cv, h('div.sobre.izq', asa, info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
   const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
@@ -63,16 +64,17 @@ export function arbol(root) {
     for (const e of G.E) {
       const a = nodo(e[0]), b = nodo(e[1]); if (!vis(a) || !vis(b) || (!inV(a) && !inV(b))) continue;
       const A = alloc.has(a.i), B = alloc.has(b.i); let s = 0;
-      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : (sets[a.i] || sets[b.i]) && !a.a ? 4 + Math.max(sets[a.i] || 0, sets[b.i] || 0) : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = modo && !a.a ? 4 + modo : 2; else if (other && other.has(a.i) && other.has(b.i)) s = 8 + Math.max(osets[a.i] || 0, osets[b.i] || 0);
+      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : (sets[a.i] || sets[b.i]) && !a.a ? 4 + Math.max(sets[a.i] || 0, sets[b.i] || 0) : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = modo && !a.a ? 4 + modo : 2;
       const p = P[s];
       if (e.length > 2) { const r = Math.hypot(a.x - e[2], a.y - e[3]); let t0 = Math.atan2(a.y - e[3], a.x - e[2]), t1 = Math.atan2(b.y - e[3], b.x - e[2]), d = t1 - t0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; p.moveTo(a.x, a.y); p.arc(e[2], e[3], r, t0, t0 + d, d < 0); }
       else { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); }
     }
     styles.forEach(([c, w], i) => { cx.strokeStyle = c; cx.lineWidth = w; if (i >= 8) cx.setLineDash([w * 2.2, w * 1.6]); cx.stroke(P[i]); if (i >= 8) cx.setLineDash([]); });
     const sk = img['skills.webp!'], fr = img['frame.webp!'], I = T.sprites.icons;
+    const marks = [];
     for (const n of G.V) {
       if (!R[n.t] || !vis(n) || !inV(n)) continue;
-      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1) * (n.dentro ? Math.max(.85, G.k) : 1), dim = match && !match.has(n.i);
+      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1) * (n.dentro ? Math.max(.85, G.k) : 1), dim = (match && !match.has(n.i)) || (other && flt !== 'todos' && !(diff.get(n.i)?.k === flt));
       cx.globalAlpha = dim ? .22 : 1;
       if (far || !sk) { cx.fillStyle = on ? '#f0b452' : can ? '#ffe2a6' : diff.has(n.i) ? '#d9e2ff' : n.t === 'Normal' ? co('nudo', '#5b6a90') : co('nudo2', '#8c9cc6'); cx.beginPath(); cx.arc(n.x, n.y, r * (n.t === 'Normal' ? .8 : 1), 0, 7); cx.fill(); }
       else {
@@ -84,8 +86,16 @@ export function arbol(root) {
       const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : can && modo && !n.a ? SETC[modo] : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : null;
       if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
       const d = diff.get(n.i);
-      if (d) { const rr = r * 1.55 + 3 / cam.z; cx.lineWidth = Math.max(13, 3.4 / cam.z); for (const [lado, cat] of [[0, d.a], [1, d.b]]) { cx.strokeStyle = CATC(cat); cx.setLineDash(cat < 0 ? [r * .45, r * .35] : []); cx.beginPath(); cx.arc(n.x, n.y, rr, lado ? -Math.PI / 2 : Math.PI / 2, lado ? Math.PI / 2 : Math.PI * 1.5); cx.stroke(); } cx.setLineDash([]); }
+      if (d && (flt === 'todos' || d.k === flt)) marks.push(() => {
+        const u = 1 / cam.z, rr = r * 1.5 + 3 * u, cur = S.difCur === n.i, col = d.k === 'q' ? '#c9d0e8' : CATC(d.b), br = Math.max(r * .62, 8 * u), bx = n.x + rr * .72, by = n.y - rr * .72;
+        cx.lineWidth = Math.max(10, 2.6 * u); cx.strokeStyle = col; cx.setLineDash(d.k === 'p' || d.k === 'q' ? [r * .45, r * .35] : []); cx.beginPath(); cx.arc(n.x, n.y, rr, 0, 7); cx.stroke(); cx.setLineDash([]);
+        if (cur) { cx.strokeStyle = '#ffffff'; cx.lineWidth = Math.max(16, 4 * u); cx.beginPath(); cx.arc(n.x, n.y, rr + 22 * u, 0, 7); cx.stroke(); }
+        cx.font = `700 ${br * 1.5}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        if (d.k === 'm') { const t = CATN2(d.a) + ' → ' + CATN2(d.b), w = br * (t.length * .9 + 1.6); cx.fillStyle = '#12122a'; cx.strokeStyle = col; cx.lineWidth = Math.max(8, 2 * u); cx.beginPath(); cx.roundRect(n.x - w / 2, n.y - rr - br * 2.6, w, br * 1.9, br); cx.fill(); cx.stroke(); cx.fillStyle = col; cx.font = `700 ${br * 1.25}px sans-serif`; cx.fillText(t, n.x, n.y - rr - br * 1.65); }
+        else { cx.fillStyle = d.k === 'q' ? '#12122a' : col; cx.strokeStyle = col; cx.lineWidth = Math.max(8, 2 * u); cx.beginPath(); cx.arc(bx, by, br, 0, 7); cx.fill(); cx.stroke(); cx.fillStyle = d.k === 'q' ? col : '#12122a'; cx.fillText(d.k === 'q' ? '−' : '+', bx, by + br * .08); }
+      });
     }
+    cx.globalAlpha = 1; for (const f of marks) f();
   }
   const at = e => { const r = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - r.left - r.width / 2) / cam.z, wy = cam.y + (e.clientY - r.top - r.height / 2) / cam.z; let b = null, bd = 1e9; for (const n of G.V) { if (!R[n.t] || !vis(n)) continue; const d = Math.hypot(n.x - wx, n.y - wy), lim = Math.max(R[n.t] * 1.1, 7 / cam.z); if (d < lim && d < bd) { bd = d; b = n; } } return b; };
   let seq = 0, tm;
@@ -144,21 +154,26 @@ export function arbol(root) {
   let ascSug = null, ascRev = NaN;
   const panelDif = () => {
     const lista = [...diff].map(([i, d]) => ({ n: D.nodo.get(i), ...d })).filter(x => x.n);
+    if (S.difCur && !diff.has(S.difCur)) S.difCur = null;
     const quitar = lista.filter(x => x.a >= 0 && x.b < 0), poner = lista.filter(x => x.a < 0 && x.b >= 0), mover = lista.filter(x => x.a >= 0 && x.b >= 0);
     const ver = ns => { const q = ns.map(x => x.n); hi = new Set(q.map(x => x.i)); const m = bounds(q); fit(q.length > 1 ? q : [{ x: q[0].x - 500, y: q[0].y - 500 }, { x: q[0].x + 500, y: q[0].y + 500 }], 260); update(); };
-    const pares = {}; for (const x of mover) { const k = x.a + '>' + x.b; (pares[k] = pares[k] || []).push(x); }
-    const chip = cat => h('span', { style: `display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:5px;border:2px ${cat < 0 ? 'dashed' : 'solid'} ${CATC(cat)};font-size:12px;font-weight:500` }, cat < 0 ? '–' : cat === 0 ? 'N' : CATN(cat));
-    const fila = (txt, ns, ico) => ns.length ? h('div.fila.entre', { style: 'margin:4px 0' }, h('span.fila', { style: 'gap:6px' }, ico, h('span', txt, ' ', h('b', String(ns.length)))), h('button.mini', { onclick: () => ver(ns) }, L('Ver', 'Show'))) : null;
     const igualar = () => {
       const rm = [...quitar, ...mover].map(x => x.n.i), add = [...poner, ...mover].map(x => ({ id: x.n.i, mode: x.b }));
       dialog(L('Igualar mi árbol', 'Match my tree'), h('div.col', h('p', L(`Voy a quitar ${quitar.length} nodos, cambiar de sitio ${mover.length} y añadir ${poner.length}.`, `I will remove ${quitar.length} nodes, move ${mover.length} and add ${poner.length}.`)), h('p.mini.tenue', L('Es un solo paso: puedes deshacerlo con Deshacer. Si algún nodo no se puede coger (por ejemplo por faltar puntos o por otra ascendencia), se queda como está.', 'It is a single step: you can undo it. Any node that cannot be taken stays as it is.'))), { buttons: [{ t: L('Igualar', 'Match'), pri: true, do: async () => { await act('applyTree', { rm, add }); } }] });
     };
     if (!lista.length) return h('div.panel.mini', { style: 'margin-bottom:10px' }, L('Los dos árboles son iguales, también en los juegos de armas.', 'Both trees are the same, weapon sets included.'));
+    const cnt = { todos: lista.length, q: quitar.length, p: poner.length, m: mover.length };
+    if (!(S.difFlt in { todos: 1, q: 1, p: 1, m: 1 })) S.difFlt = 'todos';
+    const activos = () => lista.filter(x => (S.difFlt || 'todos') === 'todos' || x.k === S.difFlt).sort((u, v) => u.n.x - v.n.x || u.n.y - v.n.y);
+    const ir = n => { fit([{ x: n.x - 600, y: n.y - 600 }, { x: n.x + 600, y: n.y + 600 }], 200); update(); };
+    const sig = () => { const l = activos(); if (!l.length) return; const k = l.findIndex(x => x.n.i === S.difCur); const x = l[(k + 1) % l.length]; S.difCur = x.n.i; ir(x.n); };
+    const btn = (k, ico, txt) => h('button.mini', { role: 'radio', 'aria-checked': String((S.difFlt || 'todos') === k), style: `display:flex;justify-content:space-between;align-items:center;width:100%;padding:7px 10px;margin:4px 0;${(S.difFlt || 'todos') === k ? 'border:2px solid var(--fill-accent)' : ''}`, onclick: () => { S.difFlt = k; S.difCur = null; const q = lista.filter(x => k === 'todos' || x.k === k).map(x => x.n); if (q.length) fit(q.length > 1 ? q : [{ x: q[0].x - 500, y: q[0].y - 500 }, { x: q[0].x + 500, y: q[0].y + 500 }], 400); update(); } }, h('span', ico, ' ', txt), h('b', String(cnt[k])));
+    const l = activos(), pos = l.findIndex(x => x.n.i === S.difCur);
     return h('div.panel.mini', { style: 'margin-bottom:10px' },
-      h('p.tenue', { style: 'margin:0 0 6px' }, L('Cada nodo que cambia lleva un aro partido: la mitad izquierda es lo que tienes tú y la derecha lo que tiene el otro. Punteado = no lo tiene.', 'Each differing node has a split ring: left half is yours, right half is the other build’s. Dashed = not taken.')),
-      fila(L('Quitar', 'Remove'), quitar, chip(-1)), fila(L('Añadir', 'Add'), poner, chip(-1)),
-      Object.entries(pares).map(([k, ns]) => { const [a, b] = k.split('>').map(Number); return fila(L('Mover', 'Move'), ns, h('span.fila', { style: 'gap:3px' }, chip(a), '→', chip(b))); }),
-      h('div.fila', { style: 'margin-top:8px;gap:6px;flex-wrap:wrap' }, h('button.li.mini', { onclick: () => ver(lista) }, L('Ver todos', 'Show all')), h('button.mini', { onclick: igualar }, L('Igualar mi árbol a este', 'Match my tree to this'))));
+      h('p.tenue', { style: 'margin:0 0 6px' }, L('Elige qué cambios ver. − quitar, + añadir (el color es el juego de armas) y N → II mover.', 'Pick which changes to show. − remove, + add (colour = weapon set) and N → II move.')),
+      h('div', { role: 'radiogroup', 'aria-label': L('Tipo de cambio', 'Change type') }, btn('todos', '', L('Todos', 'All')), btn('q', '−', L('Quitar', 'Remove')), btn('p', '+', L('Añadir', 'Add')), btn('m', '⇄', L('Mover', 'Move'))),
+      h('div.fila', { style: 'margin-top:8px;gap:8px;align-items:center' }, h('button.mini', { style: 'flex:1', onclick: sig }, L('Siguiente cambio', 'Next change')), h('span.tenue', pos >= 0 ? L(`${pos + 1} de ${l.length}`, `${pos + 1} of ${l.length}`) : L(`${l.length} en total`, `${l.length} total`))),
+      h('div.fila', { style: 'margin-top:8px;gap:6px;flex-wrap:wrap' }, h('button.mini', { onclick: igualar }, L('Igualar mi árbol a este', 'Match my tree to this'))));
   };
   const SETN = [L('Normales', 'Normal'), L('Armas I', 'Weapons I'), L('Armas II', 'Weapons II'), L('Armas III', 'Weapons III')], ROMS = ['', 'I', 'II', 'III'];
   const panelSet = (b, p) => {
@@ -182,8 +197,8 @@ export function arbol(root) {
             !ascSug ? h('p.mini.tenue', L('Midiendo…', 'Measuring…')) : ascSug.length ? h('div.lista', ascSug.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: () => act('node', { id: x.id }), onmouseenter: () => { eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); } }, h('span', N(x.name), h('small', L(`${x.cost} ${x.cost === 1 ? 'punto' : 'puntos'}`, `${x.cost} ${x.cost === 1 ? 'point' : 'points'}`))), h('b.sube', '+' + pct(x.dps > x.ehp ? x.dps : x.ehp), h('small', x.dps > x.ehp ? L(' daño', ' dmg') : L(' aguante', ' tough')))))) : h('p.mini.tenue', L('Ningún nodo cercano mejora el daño o el aguante medidos; mira sus efectos en el árbol.', 'No nearby node improves measured damage or toughness; check their effects on the tree.'))] : h('p.mini.tenue', { style: 'margin-top:6px' }, L('Has usado los 8 puntos.', 'You have used all 8 points.'))));
   };
   const update = () => {
-    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; diff = new Map(); osets = S.other?.tree.sets || {};
-    if (other) { const os = osets, cat = (al, st, i) => al.has(i) ? (st[i] || 0) : -1; for (const n of T.nodes) { if (n.t === 'ClassStart' || n.t === 'AscendClassStart' || granted.has(n.i) || (n.a && n.a !== b.asc) || !R[n.t]) continue; const a = cat(alloc, sets, n.i), bb = cat(other, os, n.i); if (a !== bb) diff.set(n.i, { a, b: bb }); } }
+    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; diff = new Map(); flt = S.difFlt || 'todos'; osets = S.other?.tree.sets || {};
+    if (other) { const os = osets, cat = (al, st, i) => al.has(i) ? (st[i] || 0) : -1; for (const n of T.nodes) { if (n.t === 'ClassStart' || n.t === 'AscendClassStart' || granted.has(n.i) || (n.a && n.a !== b.asc) || !R[n.t]) continue; const a = cat(alloc, sets, n.i), bb = cat(other, os, n.i); if (a !== bb) diff.set(n.i, { a, b: bb, k: a >= 0 && bb < 0 ? 'q' : a < 0 && bb >= 0 ? 'p' : 'm' }); } }
     path = new Set(); deps = new Set();
     const p = b.points, sh = p.w1 + p.w2 + p.w3 - Math.max(p.w1, p.w2, p.w3);
     fill(asa, h('span', L('Puntos', 'Points'), ' ', h('b', `${p.used - sh}`)), b.asc ? h('span', N(b.asc), ' ', h('b', `${p.asc}/8`)) : h('span', L('Sin ascendencia', 'No ascendancy')), h('span.flecha', '▴'));

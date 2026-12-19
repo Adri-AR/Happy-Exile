@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.0.10
+- Comparar árboles es más claro: cada cambio lleva un símbolo (− quitar, + añadir con el color de su juego de armas, y etiquetas como N → II para mover).
+- Nuevos botones Todos / Quitar / Añadir / Mover que apagan el resto del árbol y llevan la cámara a esos nodos.
+- Botón "Siguiente cambio" para ir de uno en uno.
+- Ya no se dibujan los caminos de la otra build, para que no se confundan con los tuyos.
+
 ## 1.0.9
 - Al comparar árboles, cada punto que cambia lleva un aro partido: la mitad izquierda es lo que tienes tú y la derecha lo que tiene la otra build (gris punteado = no lo tiene, dorado = normal, rojo/verde/azul = set de armas I/II/III).
 - El panel de comparación lista qué quitar, qué añadir y qué mover entre normal y sets, con botón "Ver" y "Igualar mi árbol a este".
