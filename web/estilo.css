@@ -357,3 +357,12 @@ a.boton{display:inline-flex;align-items:center;padding:7px 14px;border-radius:8p
 @keyframes vaiven{from{margin-left:0}to{margin-left:65%}}
 .cffase{margin:0;font-weight:700}
 @media (prefers-reduced-motion:reduce){.cfbarra i{animation-duration:4s}}
+
+.cfstats{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:#0b0f1a66;border:1px solid var(--linea)}
+.cfstitulo{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.cfdato{display:flex;justify-content:space-between;gap:12px;padding:2px 0;font-size:14px}
+.cfmod{color:#8f98ff}
+
+.cfinfo{cursor:help;text-decoration:underline dotted var(--tenue);text-underline-offset:3px}
+
+.cfhueso .cfopc{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;margin:4px 0}

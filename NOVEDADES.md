@@ -1,5 +1,15 @@
 # Novedades
 
+## 1.0.4
+
+- Al craftear ves las estadísticas del objeto (daño, defensas, requisitos) y cambian según los modificadores que elijas.
+- En «Probarlo» hay botones para deshacer y rehacer el último paso.
+- Al pasar el ratón por un material (orbes, augurios, esencias, huesos) sale lo que hace.
+- El hueso de abismo ofrece tres modificadores al azar y eliges uno (con Ecos abisales puedes ver otros tres una vez).
+- Paso 3: nuevas «Otras maneras de hacerlo» (sin augurios, sin esencias, solo orbes básicos…), calculadas en segundo plano.
+- Las recetas ahora cuentan con el augurio de exaltación superior (dos modificadores a la vez) y con los augurios de señor del abismo en armas y joyería. En «Probarlo» también está el de tallado.
+- Se quitan de las recetas los augurios de Coronación, que ya no existen.
+
 ## 1.0.3
 
 - La opción de Momentum en «Situación de combate» ahora está en español y se llama «Te mueves al lanzar (Momentum)».

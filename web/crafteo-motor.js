@@ -14,8 +14,11 @@ export const MATS = {
   oSinAn: 'Omen of Sinistral Annulment', oDexAn: 'Omen of Dextral Annulment', oLight: 'Omen of Light',
   oSinCr: 'Omen of Sinistral Crystallisation', oDexCr: 'Omen of Dextral Crystallisation',
   oSinNe: 'Omen of Sinistral Necromancy', oDexNe: 'Omen of Dextral Necromancy', oEcho: 'Omen of Abyssal Echoes',
+  oLiege: 'Omen of the Liege', oBlack: 'Omen of the Blackblooded', oSov: 'Omen of the Sovereign',
 };
 const FLOOR = { transmute: 0, transmuteG: 44, transmuteP: 70, augment: 0, augmentG: 44, augmentP: 70, regal: 0, regalG: 35, regalP: 50, exalt: 0, exaltG: 35, exaltP: 50, chaos: 0, chaosG: 35, chaosP: 50 };
+// Augurios de señor del abismo: garantizan que una de las tres opciones del hueso sea de ese señor (solo armas y joyería)
+export const LORDS = { oLiege: 'Amanamu', oBlack: 'Kurgal', oSov: 'Ulaman' };
 const BONES = { weapon: 'Jawbone', armour: 'Rib', jewellery: 'Collarbone', jewel: 'Cranium' };
 export function boneKind(type) {
   if (type === 'Jewel') return 'jewel';
@@ -103,15 +106,32 @@ export function canUse(ctx, item, a) {
     case 'regal': return item.r === 1;
     case 'alch': return item.r < 2;
     case 'ess': return item.r === 1 && !item.mods.some(m => m.g === a.e.mod.g || m.crafted);
-    case 'exalt': return item.r === 2 && (a.side === 'p' ? np < lp : a.side === 's' ? ns < ls : free);
+    case 'exalt': { const f = a.side === 'p' ? lp - np : a.side === 's' ? ls - ns : lp - np + ls - ns; return item.r === 2 && f >= (a.two ? 2 : 1); }
     case 'chaos': return item.r === 2 && item.mods.some(m => !fixed(m) && (!a.side || m.side === a.side));
     case 'annul': return item.r > 0 && item.mods.some(m => !fixed(m) && (!a.side || m.side === a.side) && (!a.light || m.des));
     case 'pess': return item.r === 2 && !item.mods.some(m => m.crafted) && n > 0;
     case 'fracture': return item.r === 2 && !item.mods.some(m => m.frac) && item.mods.length >= 4;
-    case 'bone': return item.r === 2 && !!ctx.bone && ctx.des.length > 0 && !item.mods.some(m => m.des) && !(a.tier === 'Gnawed' && ctx.ilvl > 64);
+    case 'bone': return item.r === 2 && !!ctx.bone && ctx.des.length > 0 && (!a.lord || (loreOk(ctx) && ctx.des.some(m => m.id.includes(LORDS[a.lord])))) && !item.mods.some(m => m.des) && !(a.tier === 'Gnawed' && ctx.ilvl > 64);
   }
   return false;
 }
+/** Primera mitad del hueso: si el objeto está lleno quita un modificador y deja listo el reparto de 3 opciones al azar. */
+export function boneStart(ctx, item, a, rnd, ch) {
+  const np = count(item, 'p'), ns = count(item, 's');
+  let side = a.side;
+  if (np >= ctx.limP && ns >= ctx.limS) { const r = removeRandom(item, side, rnd); if (r) ch.removed.push(r); side = r && r.side; }
+  const used = new Set(item.mods.map(m => m.g));
+  const np2 = count(item, 'p'), ns2 = count(item, 's');
+  const pool = ctx.des.filter(m => !used.has(m.g) && (side ? m.side === side : m.side === 'p' ? np2 < ctx.limP : ns2 < ctx.limS) && !(a.tier === 'Ancient' && m.l < 40));
+  const roll = () => {
+    const c = [...pool], o = [], pick = l => { const m = l[Math.floor(rnd() * l.length)]; o.push(m); c.splice(c.indexOf(m), 1); };
+    if (a.lord) { const l = c.filter(m => m.id.includes(LORDS[a.lord])); if (l.length) pick(l); }
+    while (o.length < 3 && c.length) pick(c);
+    return o;
+  };
+  return { roll, pool };
+}
+const loreOk = ctx => ctx.bone === 'weapon' || ctx.bone === 'jewellery';
 /** Aplica una acción al objeto (lo modifica) y devuelve qué ha cambiado. */
 export function apply(ctx, item, a, rnd, want) {
   const ch = { added: [], removed: [] };
@@ -135,16 +155,11 @@ export function apply(ctx, item, a, rnd, want) {
     }
     case 'fracture': { const l = item.mods; const m = l[Math.floor(rnd() * l.length)]; m.frac = true; ch.fractured = m; break; }
     case 'bone': {
-      const np = count(item, 'p'), ns = count(item, 's');
-      let side = a.side;
-      if (np >= ctx.limP && ns >= ctx.limS) { const r = rem(side); side = r && r.side; }
-      const used = new Set(item.mods.map(m => m.g));
-      const pool = ctx.des.filter(m => !used.has(m.g) && (side ? m.side === side : m.side === 'p' ? np < ctx.limP : ns < ctx.limS) && !(a.tier === 'Ancient' && m.l < 40));
-      const roll = () => { const c = [...pool], o = []; while (o.length < 3 && c.length) o.push(c.splice(Math.floor(rnd() * c.length), 1)[0]); return o; };
-      let opts = roll();
+      const b = boneStart(ctx, item, a, rnd, ch);
+      let opts = b.roll();
       ch.options = opts;
       let m = want && opts.find(o => want.has(o.id));
-      if (!m && a.echo) { opts = roll(); ch.options = ch.options.concat(opts); m = want && opts.find(o => want.has(o.id)); }
+      if (!m && a.echo) { opts = b.roll(); ch.options = ch.options.concat(opts); m = want && opts.find(o => want.has(o.id)); }
       m = m || opts[0];
       if (m) { const c = { ...m }; item.mods.push(c); ch.added.push(c); }
       break;
@@ -164,7 +179,7 @@ export function actionCost(ctx, a) {
   else if (a.k === 'bone') p(boneName(ctx, a.tier));
   else p(a.orb || a.k);
   if (a.side && S[a.k]) p(S[a.k][a.side === 'p' ? 0 : 1]);
-  if (a.two) p('oGrEx'); if (a.low) p('oWhit'); if (a.light) p('oLight'); if (a.echo) p('oEcho'); if (a.hom) p(a.k === 'regal' ? 'oHomCor' : 'oHomEx');
+  if (a.two) p('oGrEx'); if (a.low) p('oWhit'); if (a.light) p('oLight'); if (a.echo) p('oEcho'); if (a.lord) p(a.lord); if (a.hom) p(a.k === 'regal' ? 'oHomCor' : 'oHomEx');
   return c;
 }
 /** Todas las acciones del emulador manual. */
@@ -172,11 +187,11 @@ export function allActions(ctx) {
   const A = [];
   for (const q of ['', 'G', 'P']) { A.push({ k: 'transmute', orb: 'transmute' + q }, { k: 'augment', orb: 'augment' + q }); }
   A.push({ k: 'alch', orb: 'alch' });
-  for (const q of ['', 'G', 'P']) for (const side of [null, 'p', 's']) A.push({ k: 'regal', orb: 'regal' + q, side }, { k: 'exalt', orb: 'exalt' + q, side }, { k: 'chaos', orb: 'chaos' + q, side });
+  for (const q of ['', 'G', 'P']) { A.push({ k: 'regal', orb: 'regal' + q, side: null }); for (const side of [null, 'p', 's']) A.push({ k: 'exalt', orb: 'exalt' + q, side }, { k: 'exalt', orb: 'exalt' + q, side, two: true }, { k: 'chaos', orb: 'chaos' + q, side }, { k: 'chaos', orb: 'chaos' + q, side, low: true }); }
   for (const side of [null, 'p', 's']) A.push({ k: 'annul', orb: 'annul', side });
   for (const e of ctx.ess) if (e.mod.side) { if (e.perfect) for (const side of [null, 'p', 's']) A.push({ k: 'pess', e, side }); else A.push({ k: 'ess', e }); }
   A.push({ k: 'fracture', orb: 'fracture' });
-  if (ctx.bone && ctx.des.length) for (const tier of ctx.bone === 'jewel' ? ['Preserved'] : ['Gnawed', 'Preserved', 'Ancient']) for (const side of [null, 'p', 's']) for (const echo of [false, true]) A.push({ k: 'bone', tier, side, echo });
+  if (ctx.bone && ctx.des.length) for (const tier of ctx.bone === 'jewel' ? ['Preserved'] : ['Gnawed', 'Preserved', 'Ancient']) for (const side of [null, 'p', 's']) for (const echo of [false, true]) for (const lord of [null, ...(loreOk(ctx) ? Object.keys(LORDS) : [])]) A.push({ k: 'bone', tier, side, echo, lord });
   A.push({ k: 'annul', orb: 'annul', light: true });
   return A;
 }
@@ -277,7 +292,7 @@ export function makeSolver(ctx, targets, opts) {
     if (s.r === 1) {
       if (sideN(s, 'p') + sideN(s, 's') < 2) for (const q of ['', 'G', 'P']) if (usable('augment' + q)) add({ k: 'augment', orb: 'augment' + q }, adds(s, FLOOR['augment' + q]));
       const z = clone(s); z.r = 2;
-      for (const q of ['', 'G', 'P']) if (usable('regal' + q)) for (const side of [null, 'p', 's']) if (!side || needSide(z, side)) add({ k: 'regal', orb: 'regal' + q, side }, adds(z, FLOOR['regal' + q], side));
+      for (const q of ['', 'G', 'P']) if (usable('regal' + q)) add({ k: 'regal', orb: 'regal' + q, side: null }, adds(z, FLOOR['regal' + q], null));
       for (const { e, i } of essOk) if (!e.perfect && !s.t[i] && !T.some((t, k) => s.t[k] && [...t.gs].some(g => T[i].gs.has(g)))) { const q = clone(z); q.t[i] = 1; q.c = i + 1; add({ k: 'ess', e }, [[q, 1]]); }
     }
     if (s.r === 2) {
@@ -285,7 +300,11 @@ export function makeSolver(ctx, targets, opts) {
       for (const q of ['', 'G', 'P']) {
         if (!usable('exalt' + q)) continue;
         for (const side of [null, 'p', 's']) {
-          if ((side === 'p' ? np < lp : side === 's' ? ns < ls : np < lp || ns < ls) && (!side ? needSide(s, 'p') || needSide(s, 's') : needSide(s, side))) add({ k: 'exalt', orb: 'exalt' + q, side }, adds(s, FLOOR['exalt' + q], side));
+          const libre = side === 'p' ? lp - np : side === 's' ? ls - ns : lp - np + ls - ns;
+          if (libre > 0 && (!side ? needSide(s, 'p') || needSide(s, 's') : needSide(s, side))) {
+            add({ k: 'exalt', orb: 'exalt' + q, side }, adds(s, FLOOR['exalt' + q], side));
+            if (libre > 1) add({ k: 'exalt', orb: 'exalt' + q, side, two: true }, chain(adds(s, FLOOR['exalt' + q], side) || [], x => adds(x, FLOOR['exalt' + q], side)));
+          }
           const r = removes(s, side);
           if (r && (needSide(s, 'p') || needSide(s, 's') || s.t.includes(2))) add({ k: 'chaos', orb: 'chaos' + q, side }, chain(r, x => adds(x, FLOOR['chaos' + q])));
         }
@@ -309,20 +328,22 @@ export function makeSolver(ctx, targets, opts) {
         const has = s.d || T.some((t, i) => t.des && s.t[i]);
         if (!has) for (const tier of ctx.bone === 'jewel' ? ['Preserved'] : ['Gnawed', 'Preserved', 'Ancient']) {
           if (tier === 'Gnawed' && ctx.ilvl > 64) continue;
-          for (const side of [null, 'p', 's']) for (const echo of [false, true]) {
+          for (const side of [null, 'p', 's']) for (const echo of [false, true]) for (const lord of [null, ...(loreOk(ctx) ? Object.keys(LORDS) : [])]) {
             const openP = np < lp, openS = ns < ls;
             if (side === 'p' ? !openP : side === 's' ? !openS : !(openP || openS)) continue;
             const pool = ctx.des.filter(m => (side ? m.side === side : m.side === 'p' ? openP : openS) && !(tier === 'Ancient' && m.l < 40));
-            if (!pool.length) continue;
+            if (!pool.length || (lord && !pool.some(m => m.id.includes(LORDS[lord])))) continue;
             const l = []; let miss = 1;
             for (let i = 0; i < n; i++) if (T[i].des && !s.t[i]) {
               const c = pool.filter(m => T[i].ok.has(m.id)).length; if (!c) continue;
-              let p1 = 1 - Math.max(0, 1 - Math.min(1, c * Math.min(3, pool.length) / pool.length)); if (echo) p1 = 1 - (1 - p1) ** 2;
+              let p1 = 1 - Math.max(0, 1 - Math.min(1, c * Math.min(3, pool.length) / pool.length));
+              if (lord) { const lp2 = pool.filter(m => m.id.includes(LORDS[lord])), cl = lp2.filter(m => T[i].ok.has(m.id)).length; p1 = 1 - (1 - cl / lp2.length) * (1 - Math.min(1, 2 * c / pool.length)); }
+              if (echo) p1 = 1 - (1 - p1) ** 2;
               const q = clone(s); q.t[i] = 1; l.push([q, p1]); miss -= p1;
             }
             if (!l.length) continue;
             if (miss > 1e-12) { const pj = pool.filter(m => m.side === 'p').length / pool.length; for (const [sd, w] of [['p', pj], ['s', 1 - pj]]) if (w > 0) { const q = clone(s); sd === 'p' ? q.p++ : q.s++; q.d = sd === 'p' ? 1 : 2; l.push([q, miss * w]); } }
-            add({ k: 'bone', tier, side, echo }, l);
+            add({ k: 'bone', tier, side, echo, lord }, l);
           }
         }
         if (s.d) add({ k: 'annul', orb: 'annul', light: true }, removes(s, null, 'des'));
