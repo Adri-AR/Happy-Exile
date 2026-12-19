@@ -35,7 +35,7 @@ export function habilidades(root, arg) {
     if (!v && !g.locked && n > 1) { VAL[key] = 'p'; eng('setValidity', { group: i + 1 }).then(r => { VAL[key] = r.valid; if (root.isConnected) draw(); }).catch(() => { VAL[key] = []; }); }
     return h('div.fila.mini', { style: 'margin-top:6px;flex-wrap:wrap;gap:10px' }, h('span.tenue', L('Juego de armas:', 'Weapon set:')), Array.from({ length: n }, (_, k) => {
       const ok = !Array.isArray(v) || v[k] !== false, on = g.sets[k];
-      return h('label.fila', { title: g.locked ? L('La fija el objeto que la da.', 'Fixed by the item that grants it.') : !ok ? L(`No se puede usar con las armas que llevas en el juego ${ROM[k]}.`, `It cannot be used with the weapons in set ${ROM[k]}.`) : '' }, h('input', { type: 'checkbox', checked: on, disabled: g.locked || (!ok && !on), onchange: e => act('skill', { action: 'wset', group: i + 1, set: k + 1, on: e.target.checked }) }), h('b', { style: ok ? '' : 'color:var(--rojo,#ff7a7a)' }, ROM[k]));
+      return h('label.fila', { title: g.locked ? L('La fija el objeto que la da.', 'Fixed by the item that grants it.') : !ok ? L(`No se puede usar con las armas que llevas en el juego ${ROM[k]}.`, `It cannot be used with the weapons in set ${ROM[k]}.`) : '' }, h('input', { type: 'checkbox', checked: on, disabled: g.locked || (!ok && !on), onchange: e => act('skill', { action: 'wset', group: i + 1, set: k + 1, on: e.target.checked }) }), h('b', { style: `color:${['#ff3b50', '#33ff77', '#40a0ff'][k]};${ok ? '' : 'text-decoration:line-through;opacity:.6'}` }, ROM[k]));
     }), g.locked ? h('span.tenue', L('(fijada por el objeto)', '(fixed by the item)')) : null);
   };
   const act1c = g => g.gems.some(x => !x.support);

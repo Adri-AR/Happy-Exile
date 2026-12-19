@@ -2,7 +2,7 @@ import { fill, $, h, L, S, D, cfg, nf, pct, M, N, eng, fail, deltas, toast, dial
 import { act, go } from './app.js';
 import { claseUrl } from './visual.js';
 const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
-const SETC = ['', '#ff9f4a', '#b58cff', '#4fd1c5'];
+const SETC = ['', '#ff3b50', '#33ff77', '#40a0ff'], SETNOM = ['', 'rojo', 'verde', 'azul'];
 const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
 const img = {}; const load = n => img[n] || (img[n] = new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[n + '!'] = i; ok(i); }; i.onerror = no; i.src = 'img/' + n; }));
 let cam = null;
@@ -57,11 +57,11 @@ export function arbol(root) {
     cx.strokeStyle = co('farol', '#f0b452'); cx.lineWidth = Math.max(8, 1.5 / cam.z); cx.globalAlpha = .45; cx.stroke(); cx.globalAlpha = 1;
     if (cam.z > .025) { cx.fillStyle = '#f6e7c4'; cx.shadowColor = '#000c'; cx.shadowBlur = 8; cx.textAlign = 'center'; cx.textBaseline = 'middle'; const fs = Math.max(80, 15 / cam.z); cx.font = `700 ${fs}px Alegreya, serif`; cx.globalAlpha = .9;
       if (S.b.asc) cx.fillText(`${N(S.b.asc)} · ${S.b.points.asc}/8`, 0, -HUECO - 40 - fs * .9); else cx.fillText(L('Elige tu ascendencia en el panel', 'Pick your ascendancy in the panel'), 0, 0); cx.globalAlpha = 1; cx.shadowBlur = 0; }
-    const styles = [[co('rama', '#4a587c'), lw], ['#f0b452', lw * 1.7], ['#ffe2a6', lw * 1.7], ['#f08a76', lw * 1.7], ['#86bdf0', lw * 1.5]], P = styles.map(() => new Path2D());
+    const styles = [[co('rama', '#4a587c'), lw], ['#f0b452', lw * 1.7], ['#ffe2a6', lw * 1.7], ['#f08a76', lw * 1.7], ['#86bdf0', lw * 1.5], ...[1, 2, 3].map(i => [SETC[i], lw * 1.9])], P = styles.map(() => new Path2D());
     for (const e of G.E) {
       const a = nodo(e[0]), b = nodo(e[1]); if (!vis(a) || !vis(b) || (!inV(a) && !inV(b))) continue;
       const A = alloc.has(a.i), B = alloc.has(b.i); let s = 0;
-      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = 2; else if (other && other.has(a.i) && other.has(b.i)) s = 4;
+      if (A && B) s = deps.has(a.i) && deps.has(b.i) ? 3 : (sets[a.i] || sets[b.i]) && !a.a ? 4 + Math.max(sets[a.i] || 0, sets[b.i] || 0) : 1; else if ((path.has(a.i) || A) && (path.has(b.i) || B) && (path.has(a.i) || path.has(b.i))) s = modo && !a.a ? 4 + modo : 2; else if (other && other.has(a.i) && other.has(b.i)) s = 4;
       const p = P[s];
       if (e.length > 2) { const r = Math.hypot(a.x - e[2], a.y - e[3]); let t0 = Math.atan2(a.y - e[3], a.x - e[2]), t1 = Math.atan2(b.y - e[3], b.x - e[2]), d = t1 - t0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; p.moveTo(a.x, a.y); p.arc(e[2], e[3], r, t0, t0 + d, d < 0); }
       else { p.moveTo(a.x, a.y); p.lineTo(b.x, b.y); }
@@ -79,7 +79,7 @@ export function arbol(root) {
         cx.globalAlpha = dim ? .22 : 1; const f = I[(FR[n.t] || FR.Normal)[on ? 2 : can ? 1 : 0]]; if (f) { const g = n.t === 'Keystone' ? 1.28 : 1.22; cx.drawImage(fr, f[1], f[2], f[3], f[4], n.x - r * g, n.y - r * g, r * g * 2, r * g * 2); }
       }
       cx.globalAlpha = 1;
-      const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : other && alloc.has(n.i) && !other.has(n.i) && !granted.has(n.i) && n.t !== 'ClassStart' ? '#ff5d5d' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
+      const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : can && modo && !n.a ? SETC[modo] : other && alloc.has(n.i) && !other.has(n.i) && !granted.has(n.i) && n.t !== 'ClassStart' ? '#ff5d5d' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
       if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
     }
   }
@@ -143,8 +143,8 @@ export function arbol(root) {
     const n = b.nsets || 2, cnt = [p.used - (p.w1 + p.w2 + p.w3), p.w1, p.w2, p.w3];
     if (modo > n) modo = 0;
     return h('section.setpanel', { style: 'margin-bottom:10px' }, h('div.fila.entre', h('h3', L('Dónde van los puntos', 'Where points go')), h('span.mini.tenue', L('de los nodos nuevos', 'for new nodes'))),
-      h('div.fila', { role: 'radiogroup', 'aria-label': L('Juego de armas', 'Weapon set'), style: 'flex-wrap:wrap;gap:6px;margin:6px 0' }, Array.from({ length: n + 1 }, (_, i) => h('button.mini', { role: 'radio', 'aria-checked': String(i === modo), class: i === modo ? 'on' : '', style: `border-left:6px solid ${i ? SETC[i] : 'var(--linea)'}`, onclick: () => { modo = i; S.modoSet = i; update(); } }, SETN[i], ' ', h('b', String(cnt[i]))))),
-      h('p.mini.tenue', modo ? L(`Los nodos nuevos solo valen con el juego de armas ${ROMS[modo]} (color ${['', 'naranja', 'violeta', 'verde'][modo]}). Cuentan aparte de los puntos normales.`, `New nodes only apply with weapon set ${ROMS[modo]}. They count apart from normal points.`) : L('Los nodos nuevos valen siempre, con cualquier arma. Los de un juego de armas salen con aro de color.', 'New nodes always apply. Weapon-set nodes show a coloured ring.')));
+      h('div.fila', { role: 'radiogroup', 'aria-label': L('Juego de armas', 'Weapon set'), style: 'flex-wrap:wrap;gap:6px;margin:6px 0' }, Array.from({ length: n + 1 }, (_, i) => h('button.mini', { role: 'radio', 'aria-checked': String(i === modo), class: i === modo ? 'on' : '', style: i ? `border:2px solid ${SETC[i]};${i === modo ? `background:${SETC[i]};color:#101010` : ''}` : '', onclick: () => { modo = i; S.modoSet = i; update(); } }, SETN[i], ' ', h('b', String(cnt[i]))))),
+      h('p.mini.tenue', modo ? L(`Los nodos nuevos solo valen con el juego de armas ${ROMS[modo]} (color ${SETNOM[modo]}). Cuentan aparte de los puntos normales.`, `New nodes only apply with weapon set ${ROMS[modo]}. They count apart from normal points.`) : L('Los nodos nuevos valen siempre, con cualquier arma. Los de un juego de armas salen con aro de color.', 'New nodes always apply. Weapon-set nodes show a coloured ring.')));
   };
   const panelAsc = () => {
     const b = S.b, cl = T.classes.find(c => c.id === b.classId), p = b.points, libres = 8 - p.asc;
