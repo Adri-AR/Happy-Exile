@@ -2,6 +2,7 @@ import { fill, $, h, L, S, D, cfg, nf, pct, M, N, eng, fail, deltas, toast, dial
 import { act, go } from './app.js';
 import { claseUrl } from './visual.js';
 const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
+const SETC = ['', '#ff9f4a', '#b58cff', '#4fd1c5'];
 const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
 const img = {}; const load = n => img[n] || (img[n] = new Promise((ok, no) => { const i = new Image(); i.onload = () => { img[n + '!'] = i; ok(i); }; i.onerror = no; i.src = 'img/' + n; }));
 let cam = null;
@@ -29,7 +30,7 @@ export function arbol(root) {
   const asa = h('button.asa.solomovil', { 'aria-expanded': 'false', onclick: () => { const p = root.classList.toggle('plegado'); asa.setAttribute('aria-expanded', String(!p)); } }), info = h('div'), sug = h('div'), globo = h('div.globo', { hidden: true });
   const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(G.V.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
   const count = h('div.tenue.mini');
-  let match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
+  let modo = S.modoSet || 0, sets = {}, match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
   if (matchMedia('(max-width: 760px)').matches) root.classList.add('plegado');
   fill(root, cv, h('div.sobre.izq', asa, info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
   const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
@@ -78,7 +79,7 @@ export function arbol(root) {
         cx.globalAlpha = dim ? .22 : 1; const f = I[(FR[n.t] || FR.Normal)[on ? 2 : can ? 1 : 0]]; if (f) { const g = n.t === 'Keystone' ? 1.28 : 1.22; cx.drawImage(fr, f[1], f[2], f[3], f[4], n.x - r * g, n.y - r * g, r * g * 2, r * g * 2); }
       }
       cx.globalAlpha = 1;
-      const ring = deps.has(n.i) ? '#f08a76' : other && alloc.has(n.i) && !other.has(n.i) && !granted.has(n.i) && n.t !== 'ClassStart' ? '#ff5d5d' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
+      const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : other && alloc.has(n.i) && !other.has(n.i) && !granted.has(n.i) && n.t !== 'ClassStart' ? '#ff5d5d' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
       if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
     }
   }
@@ -90,7 +91,7 @@ export function arbol(root) {
     const body = h('div.tenue', L('Calculando…', 'Calculating…'));
     fill(globo, h('h3', o?.n || n.n, n.t === 'Keystone' && h('span.mini.ojo', L(' clave', ' keystone'))), sd.map(s => h('p', M(s))), n.o && !o ? h('p.tenue', L('Al pulsar eliges una opción.', 'Click to choose an option.')) : null, tactil ? h('p.ojo.mini', alloc.has(n.i) ? L('Toca otra vez para quitarlo.', 'Tap again to remove it.') : L('Toca otra vez para cogerlo.', 'Tap again to take it.')) : null, h('hr', { style: 'border:0;border-top:1px solid var(--linea)' }), body);
     globo.hidden = false; place(e); const my = ++seq; clearTimeout(tm);
-    tm = setTimeout(async () => { try { const r = await eng('nodeInfo', { id: n.i, delta: true }); if (my !== seq) return; path = new Set(r.path); deps = new Set(r.deps); paint();
+    tm = setTimeout(async () => { try { const r = await eng('nodeInfo', { id: n.i, delta: true, mode: modo }); if (my !== seq) return; path = new Set(r.path); deps = new Set(r.deps); paint();
       body.className = ''; fill(body, ...(r.alloc ? [h('p.baja', L(`Quitarlo libera ${r.deps.length} ${r.deps.length === 1 ? 'punto' : 'puntos'}`, `Removing it frees ${r.deps.length} ${r.deps.length === 1 ? 'point' : 'points'}`))] : r.path.length ? [h('p.ojo', L(`Cuesta ${r.path.length} ${r.path.length === 1 ? 'punto' : 'puntos'}`, `Costs ${r.path.length} ${r.path.length === 1 ? 'point' : 'points'}`))] : [h('p.tenue', granted.has(n.i) ? L('Lo da un objeto.', 'Granted by an item.') : L('No se puede llegar desde aquí.', 'Cannot be reached from here.'))]), r.after ? deltas(r.before, r.after, 8) : ''); place(e); } catch { } }, 70);
   };
   const place = e => { const g = globo.getBoundingClientRect(); globo.style.left = Math.max(8, Math.min(e.clientX + 18, innerWidth - g.width - 12)) + 'px'; globo.style.top = Math.max(8, Math.min(e.clientY + 18, innerHeight - g.height - 12)) + 'px'; };
@@ -126,9 +127,9 @@ export function arbol(root) {
     if (S.busy) return; globo.hidden = true;
     if (n.at || (n.mv && n.o)) {
       const opts = n.o.map((o, i) => ({ o, i })).filter(({ o }) => !o.u || o.u.some(u => alloc.has(u)));
-      const { close } = dialog(L('Elige qué te da este nodo', 'Choose what this node gives'), h('div.col', opts.map(({ o, i }) => h('button', { style: 'text-align:left', onclick: () => { close(); act('node', n.at ? { id: n.i, attr: i + 1 } : { id: n.i, variant: o.e }); } }, h('b', n.at ? M(o.s[0] || o.n) : o.n), n.at ? null : h('div.mini', o.s.map(s => h('div', M(s)))))), alloc.has(n.i) ? h('button.li', { onclick: () => { close(); act('node', { id: n.i }); } }, L('Quitar este nodo', 'Remove this node')) : null)); return;
+      const { close } = dialog(L('Elige qué te da este nodo', 'Choose what this node gives'), h('div.col', opts.map(({ o, i }) => h('button', { style: 'text-align:left', onclick: () => { close(); act('node', n.at ? { id: n.i, attr: i + 1, mode: modo } : { id: n.i, variant: o.e, mode: modo }); } }, h('b', n.at ? M(o.s[0] || o.n) : o.n), n.at ? null : h('div.mini', o.s.map(s => h('div', M(s)))))), alloc.has(n.i) ? h('button.li', { onclick: () => { close(); act('node', { id: n.i }); } }, L('Quitar este nodo', 'Remove this node')) : null)); return;
     }
-    const before = S.b; const r = await act('node', { id: n.i }); if (r && r !== before && before.points.used - r.points.used > 5) toast(L(`Has quitado ${before.points.used - r.points.used} puntos. Puedes deshacerlo con Ctrl+Z.`, `You removed ${before.points.used - r.points.used} points. Undo with Ctrl+Z.`));
+    const before = S.b; const r = await act('node', { id: n.i, mode: modo }); if (r && r !== before && before.points.used - r.points.used > 5) toast(L(`Has quitado ${before.points.used - r.points.used} puntos. Puedes deshacerlo con Ctrl+Z.`, `You removed ${before.points.used - r.points.used} points. Undo with Ctrl+Z.`));
   }
   const suggest = async goal => {
     fill(sug, h('p.tenue', L('Buscando…', 'Searching…')));
@@ -137,6 +138,14 @@ export function arbol(root) {
   };
   // Apartado de ascendencia: elegirla, ver puntos y qué nodos te dan más
   let ascSug = null, ascRev = NaN;
+  const SETN = [L('Normales', 'Normal'), L('Armas I', 'Weapons I'), L('Armas II', 'Weapons II'), L('Armas III', 'Weapons III')], ROMS = ['', 'I', 'II', 'III'];
+  const panelSet = (b, p) => {
+    const n = b.nsets || 2, cnt = [p.used - (p.w1 + p.w2 + p.w3), p.w1, p.w2, p.w3];
+    if (modo > n) modo = 0;
+    return h('section.setpanel', { style: 'margin-bottom:10px' }, h('div.fila.entre', h('h3', L('Dónde van los puntos', 'Where points go')), h('span.mini.tenue', L('de los nodos nuevos', 'for new nodes'))),
+      h('div.fila', { role: 'radiogroup', 'aria-label': L('Juego de armas', 'Weapon set'), style: 'flex-wrap:wrap;gap:6px;margin:6px 0' }, Array.from({ length: n + 1 }, (_, i) => h('button.mini', { role: 'radio', 'aria-checked': String(i === modo), class: i === modo ? 'on' : '', style: `border-left:6px solid ${i ? SETC[i] : 'var(--linea)'}`, onclick: () => { modo = i; S.modoSet = i; update(); } }, SETN[i], ' ', h('b', String(cnt[i]))))),
+      h('p.mini.tenue', modo ? L(`Los nodos nuevos solo valen con el juego de armas ${ROMS[modo]} (color ${['', 'naranja', 'violeta', 'verde'][modo]}). Cuentan aparte de los puntos normales.`, `New nodes only apply with weapon set ${ROMS[modo]}. They count apart from normal points.`) : L('Los nodos nuevos valen siempre, con cualquier arma. Los de un juego de armas salen con aro de color.', 'New nodes always apply. Weapon-set nodes show a coloured ring.')));
+  };
   const panelAsc = () => {
     const b = S.b, cl = T.classes.find(c => c.id === b.classId), p = b.points, libres = 8 - p.asc;
     const elige = v => act('class', { classId: b.classId, ascId: v }).then(() => { if (v) setTimeout(centerAsc, 50); });
@@ -151,10 +160,10 @@ export function arbol(root) {
             !ascSug ? h('p.mini.tenue', L('Midiendo…', 'Measuring…')) : ascSug.length ? h('div.lista', ascSug.map(x => h('button', { style: 'grid-template-columns:1fr auto', onclick: () => act('node', { id: x.id }), onmouseenter: () => { eng('nodeInfo', { id: x.id }).then(r => { path = new Set(r.path); paint(); }); } }, h('span', N(x.name), h('small', L(`${x.cost} ${x.cost === 1 ? 'punto' : 'puntos'}`, `${x.cost} ${x.cost === 1 ? 'point' : 'points'}`))), h('b.sube', '+' + pct(x.dps > x.ehp ? x.dps : x.ehp), h('small', x.dps > x.ehp ? L(' daño', ' dmg') : L(' aguante', ' tough')))))) : h('p.mini.tenue', L('Ningún nodo cercano mejora el daño o el aguante medidos; mira sus efectos en el árbol.', 'No nearby node improves measured damage or toughness; check their effects on the tree.'))] : h('p.mini.tenue', { style: 'margin-top:6px' }, L('Has usado los 8 puntos.', 'You have used all 8 points.'))));
   };
   const update = () => {
-    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; path = new Set(); deps = new Set();
+    const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; path = new Set(); deps = new Set();
     const p = b.points, sh = p.w1 + p.w2 + p.w3 - Math.max(p.w1, p.w2, p.w3);
     fill(asa, h('span', L('Puntos', 'Points'), ' ', h('b', `${p.used - sh}`)), b.asc ? h('span', N(b.asc), ' ', h('b', `${p.asc}/8`)) : h('span', L('Sin ascendencia', 'No ascendancy')), h('span.flecha', '▴'));
-    fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), p.w1 + p.w2 ? h('div.fila.entre.mini.tenue', h('span', L('Por juego de armas', 'Per weapon set')), h('span', `${p.w1} / ${p.w2}`)) : '',
+    fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), panelSet(b, p),
       h('div.fila', { style: 'margin-bottom:10px' }, h('button', { onclick: () => suggest('dps') }, L('Más daño', 'More damage')), h('button', { onclick: () => suggest('def') }, L('Más aguante', 'More toughness'))), S.other ? h('label.fila.mini', { style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: !!S.showOther, onchange: e => { S.showOther = e.target.checked; update(); } }), L('Ver en azul el árbol de «', 'Show in blue the tree of “') + S.otherName + L('»', '”')) : '',
       S.other && S.showOther ? (() => { const quita = [...alloc].filter(i => !other.has(i) && !granted.has(i)).map(i => D.nodo.get(i)).filter(n => n && n.t !== 'ClassStart' && n.t !== 'AscendClassStart'), pon = [...other].filter(i => !alloc.has(i)).map(i => D.nodo.get(i)).filter(n => n && n.t !== 'ClassStart' && n.t !== 'AscendClassStart'); return h('div.panel.mini', { style: 'margin-bottom:10px' }, h('div', h('span', { style: 'color:#86bdf0' }, '● '), L(`Azul: ${pon.length} nodos que él tiene y tú no.`, `Blue: ${pon.length} nodes it has and you do not.`)), h('div', h('span', { style: 'color:#ff5d5d' }, '◯ '), L(`Rojo: ${quita.length} nodos tuyos que él no tiene (los que te sobran).`, `Red: ${quita.length} nodes of yours it does not have (the ones you could drop).`)), quita.length ? h('button.li.mini', { style: 'margin-top:6px', onclick: () => { const n = quita[0]; hi = new Set(quita.map(x => x.i)); fit([{ x: n.x - 600, y: n.y - 600 }, { x: n.x + 600, y: n.y + 600 }], 200); update(); } }, L('Ir a los que sobran', 'Go to the ones to drop')) : null); })() : null,
       S.other ? h('button', { style: 'margin-bottom:10px', onclick: () => go('comparar') }, '← ' + L('Volver a la comparación', 'Back to the comparison')) : null,

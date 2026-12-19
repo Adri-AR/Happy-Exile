@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.0.6
+
+- Árbol: ahora distingues los puntos normales de los de cada juego de armas (I y II). Eliges dónde van los nodos nuevos, ves los contadores de cada uno y los nodos de un juego salen con un aro de color.
+- Habilidades: cada habilidad indica en qué juego de armas se usa (I, II), como en el juego, y avisa si no se puede usar con las armas que llevas.
+- Habilidades: puedes elegir con qué juego de armas se calcula todo (daño, defensas…), usando sus armas y sus nodos del árbol.
+
 ## 1.0.5
 
 - Botón «Volver a lo guardado» para quitar todos los cambios hasta el último guardado (avisa antes de hacerlo).

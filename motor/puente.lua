@@ -192,7 +192,9 @@ local function skillsData()
 		for _, x in ipairs(g.gemList) do t_insert(gems, gemInfo(x)) end
 		local act = arr {}
 		for _, s in ipairs(g.displaySkillList or {}) do t_insert(act, strip(build.calcsTab.calcs.getActiveSkillDisplayName(s))) end
-		t_insert(r, { label = g.label, display = strip(g.displayLabel), enabled = g.enabled, full = g.includeInFullDPS and true or false, source = g.source and strip(g.source) or nil, slot = g.slot,
+		local sets = {}
+		for k = 1, 3 do sets[k] = g["set" .. k] ~= false end
+		t_insert(r, { sets = sets, locked = (build.skillsTab:IsSocketGroupWeaponSetLocked(g) or g.forcedBoth) and true or false, label = g.label, display = strip(g.displayLabel), enabled = g.enabled, full = g.includeInFullDPS and true or false, source = g.source and strip(g.source) or nil, slot = g.slot,
 			gems = gems, skills = act, mainSkill = g.mainActiveSkill or 1 })
 	end
 	return r
@@ -245,6 +247,7 @@ function H.state()
 	return {
 		level = build.characterLevel, class = spec.curClassName, classId = spec.curClassId, asc = spec.curAscendClassName ~= "None" and spec.curAscendClassName or nil, ascId = spec.curAscendClassId,
 		treeVersion = spec.treeVersion, main = build.mainSocketGroup,
+		nsets = build.itemsTab:GetWeaponSetCount(), wset = build.itemsTab.activeItemSet.weaponSet or 1,
 		points = { used = used, asc = asc, w1 = w1, w2 = w2, w3 = w3, extra = o.ExtraPoints or 0, text = strip(build.controls.pointDisplay.str), need = strip(build.controls.pointDisplay.req) },
 		m = metrics(o), stats = displayStats(), warnings = warn,
 		tree = { alloc = alloc, over = attrs, sets = sets, granted = granted },
@@ -326,11 +329,38 @@ H.set = function(p) return mutate(function()
 	elseif p.kind == "config" then build.configTab:SetActiveConfigSet(p.id) end
 end) end
 
+-- juego de armas activo (con el que se calcula todo)
+H.weaponSet = function(p) return mutate(function()
+	local it = build.itemsTab
+	local s = math.floor(tonumber(p.set) or 1)
+	if s < 1 or s > it:GetWeaponSetCount() then error("set", 0) end
+	if it.activeItemSet.weaponSet ~= s then it.activeItemSet.weaponSet = s; it:AddUndoState() end
+end) end
+-- con qué juegos de armas se puede usar una habilidad (según las armas que llevas puestas)
+H.setValidity = function(p)
+	local g = build.skillsTab.socketGroupList[p.group]
+	local r = arr {}
+	if not g then return { valid = r } end
+	for i = 1, build.itemsTab:GetWeaponSetCount() do
+		local ok, v = pcall(build.skillsTab.IsSocketGroupWeaponSetValid, build.skillsTab, g, i)
+		r[i] = (not ok) or v ~= false
+	end
+	return { valid = r }
+end
+
 -- árbol
+-- juego de armas con el que se coloca el nodo (0 = puntos normales)
+local function modoSet(p)
+	local m = math.floor(tonumber(p.mode) or 0)
+	if m < 0 or m > build.itemsTab:GetWeaponSetCount() then m = 0 end
+	return m
+end
 H.node = function(p) return mutate(function()
 	local s = build.spec
 	local n = s.nodes[p.id]
 	if not n then error("nodo", 0) end
+	s.allocMode = modoSet(p)
+	local ok, e = pcall(function()
 	if p.attr then
 		if not n.alloc then s.attributeIndex = p.attr; s:AllocNode(n) end
 		s:SwitchAttributeNode(p.id, p.attr); s:BuildAllDependsAndPaths()
@@ -342,7 +372,11 @@ H.node = function(p) return mutate(function()
 		if not n.path then error("sincamino", 0) end
 		s.attributeIndex = p.pathAttr or s.attributeIndex or 1
 		s:AllocNode(n)
+		if not n.alloc then error("sincamino", 0) end
 	end
+	end)
+	s.allocMode = 0
+	if not ok then error(e, 0) end
 	s:AddUndoState()
 end) end
 H.resetTree = function() return mutate(function() build.spec:ResetNodes(); build.spec:BuildAllDependsAndPaths(); build.spec:AddUndoState() end) end
@@ -359,7 +393,12 @@ function H.nodeInfo(p)
 		if next(set) and p.delta then local o, b = calc({ removeNodes = set }); r.after, r.before = small(o), small(b) end
 	elseif n.path then
 		local set = {}
-		for _, d in ipairs(n.path) do set[d] = true; t_insert(r.path, d.id) end
+		local sp = build.spec
+		sp.allocMode = modoSet(p)
+		local okp, ruta = pcall(sp.GetEffectiveAllocationPath, sp, n)
+		sp.allocMode = 0
+		if not okp then ruta = n.path end
+		for _, d in ipairs(ruta or {}) do set[d] = true; t_insert(r.path, d.id) end
 		if p.delta then local o, b = calc({ addNodes = set }); r.after, r.before = small(o), small(b) end
 	end
 	return r
@@ -504,6 +543,17 @@ H.skill = function(p) return mutate(function()
 		if build.mainSocketGroup > #list then build.mainSocketGroup = math.max(1, #list) end
 	elseif a == "main" then build.mainSocketGroup = p.group; if p.skill then g.mainActiveSkill = p.skill end
 	elseif a == "toggle" then g.enabled = not g.enabled
+	elseif a == "wset" then
+		-- juegos de armas en los que se usa la habilidad (siempre queda al menos uno)
+		local n = build.itemsTab:GetWeaponSetCount()
+		if st:IsSocketGroupWeaponSetLocked(g) or g.forcedBoth then error("bloqueado", 0) end
+		local sets = {}
+		for i = 1, 3 do sets[i] = g["set" .. i] ~= false end
+		sets[p.set] = p.on and true or false
+		local any = false
+		for i = 1, n do any = any or sets[i] end
+		if not any then error("alMenosUno", 0) end
+		for i = 1, 3 do g["set" .. i] = sets[i] end
 	elseif a == "full" then g.includeInFullDPS = not g.includeInFullDPS
 	elseif a == "addGem" then
 		local n = newGem(p.gem)

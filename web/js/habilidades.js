@@ -29,11 +29,21 @@ export function habilidades(root, arg) {
       } catch (e) { fail(e); }
     }; load();
   }
+  const ROM = ['I', 'II', 'III'], VAL = {};
+  const setsRow = (g, i) => {
+    const b = S.b, n = b.nsets || 2, key = i + ':' + S.rev, v = VAL[key];
+    if (!v && !g.locked && n > 1) { VAL[key] = 'p'; eng('setValidity', { group: i + 1 }).then(r => { VAL[key] = r.valid; if (root.isConnected) draw(); }).catch(() => { VAL[key] = []; }); }
+    return h('div.fila.mini', { style: 'margin-top:6px;flex-wrap:wrap;gap:10px' }, h('span.tenue', L('Juego de armas:', 'Weapon set:')), Array.from({ length: n }, (_, k) => {
+      const ok = !Array.isArray(v) || v[k] !== false, on = g.sets[k];
+      return h('label.fila', { title: g.locked ? L('La fija el objeto que la da.', 'Fixed by the item that grants it.') : !ok ? L(`No se puede usar con las armas que llevas en el juego ${ROM[k]}.`, `It cannot be used with the weapons in set ${ROM[k]}.`) : '' }, h('input', { type: 'checkbox', checked: on, disabled: g.locked || (!ok && !on), onchange: e => act('skill', { action: 'wset', group: i + 1, set: k + 1, on: e.target.checked }) }), h('b', { style: ok ? '' : 'color:var(--rojo,#ff7a7a)' }, ROM[k]));
+    }), g.locked ? h('span.tenue', L('(fijada por el objeto)', '(fixed by the item)')) : null);
+  };
   const act1c = g => g.gems.some(x => !x.support);
   const draw = () => {
     const b = S.b, o = b.options;
     const OPT = { statSet: L('Parte de la habilidad que se calcula', 'Part of the skill being calculated'), part: L('Modo de uso', 'Mode'), minion: L('Esbirro', 'Minion'), minionSkill: L('Habilidad del esbirro', 'Minion skill') };
     fill(root, h('div.cab', h('div', h('h1', L('Habilidades', 'Skills')), h('p', L('La habilidad resaltada es la que se usa para calcular tu daño.', 'The highlighted skill is the one used to calculate your damage.'))), h('button.pri', { onclick: addMain }, L('Añadir habilidad', 'Add skill'))),
+      (b.nsets || 2) > 1 ? h('div.panel', { style: 'margin-bottom:10px' }, h('div.fila', { style: 'flex-wrap:wrap;gap:8px' }, h('b', L('Calcular con el juego de armas:', 'Calculate with weapon set:')), h('div.fila', { role: 'radiogroup' }, Array.from({ length: b.nsets || 2 }, (_, k) => h('button.mini', { role: 'radio', 'aria-checked': String(b.wset === k + 1), class: b.wset === k + 1 ? 'on' : '', onclick: () => { if (b.wset !== k + 1) act('weaponSet', { set: k + 1 }); } }, ROM[k])))), h('p.mini.tenue', L('El daño, las defensas y todo lo demás se calculan con las armas y los nodos del juego elegido. Cada habilidad dice en qué juegos se usa.', 'Damage, defences and everything else use the weapons and tree nodes of the chosen set. Each skill says which sets it is used in.'))) : null,
       ...b.skills.map((g, i) => {
         const isMain = b.main === i + 1, act1 = g.gems.filter(x => !x.support), meta = act1.find(esMeta), nSup = g.gems.filter(x => x.support).length;
         if (cfg.mode === 'simple' && g.source && !isMain) {
@@ -43,6 +53,7 @@ export function habilidades(root, arg) {
         const arte = habUrl(act1[0]?.eff); return h('section.grupo', { class: (isMain ? 'pral ' : '') + (g.enabled ? '' : 'off') + (arte ? ' arte' : ''), style: arte ? `--arte:url(${arte})` : '' }, h('div.fila.entre', h('h2.fila', act1[0] && gema(act1[0], 48), act1.length ? act1.map(x => N(x.name)).join(', ') : N(g.display) || L('Solo apoyos', 'Supports only'), g.source && h('span.mini.tenue', L(' (viene de un objeto o del árbol)', ' (from an item or the tree)'))),
           h('div.fila', !isMain && act1.length ? h('button', { onclick: () => act('skill', { action: 'main', group: i + 1 }) }, L('Usar como principal', 'Use as main')) : null, act1.length || g.source ? h('button', { onclick: () => mejores(i) }, L('Gemas compatibles', 'Compatible gems')) : null,
             h('button.li', { onclick: () => act('skill', { action: 'toggle', group: i + 1 }) }, g.enabled ? L('Desactivar', 'Turn off') : L('Activar', 'Turn on')), !g.source && h('button.li', { onclick: () => act('skill', { action: 'removeGroup', group: i + 1 }) }, L('Quitar', 'Remove')))),
+          setsRow(g, i),
           g.skills.length > 1 && isMain ? h('label.fila.mini', { style: 'margin-top:6px' }, L('Calcular', 'Calculate'), h('select', { onchange: e => act('skill', { action: 'main', group: i + 1, skill: +e.target.value }) }, g.skills.map((s, k) => h('option', { value: k + 1, selected: g.mainSkill === k + 1 }, N(s))))) : null,
           isMain ? h('div.fila.mini', { style: 'margin-top:6px' }, Object.keys(OPT).filter(k => o[k]).map(k => h('label.fila', OPT[k], h('select', { onchange: e => act('skill', { action: 'option', group: i + 1, key: k, value: +e.target.value }) }, o[k].list.map((t, j) => h('option', { value: j + 1, selected: o[k].sel === j + 1 }, N(t))))))) : null,
           isMain && b.trig ? h('p.mini', { style: 'margin-top:8px' }, b.trig.self ? L('El motor aún no calcula cada cuánto salta esta gema meta: el daño que ves es como si lanzaras tú la habilidad.', 'The engine cannot work out how often this meta gem triggers yet: the damage shown is as if you cast the skill yourself.') : b.trig.rate > 0 ? [L('Se lanza sola ', 'Triggers by itself '), h('b', b.trig.rate >= 1 ? L(`${nf(b.trig.rate, 1)} veces por segundo`, `${nf(b.trig.rate, 1)} times per second`) : L(`una vez cada ${nf(1 / b.trig.rate, 1)} segundos`, `once every ${nf(1 / b.trig.rate, 1)} seconds`)), L('. El daño ya lo tiene en cuenta.', '. The damage already accounts for it.')] : L('Con lo que llevas ahora no llega a saltar nunca.', 'With your current setup it never triggers.')) : null,
