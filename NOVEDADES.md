@@ -1,5 +1,8 @@
 # Novedades
 
+## 1.0.11
+- Al comparar árboles puedes cambiar entre tres vistas con un botón: Cambios, Mi árbol (sin marcas) y Su árbol (el de la otra build, solo para mirar).
+
 ## 1.0.10
 - Comparar árboles es más claro: cada cambio lleva un símbolo (− quitar, + añadir con el color de su juego de armas, y etiquetas como N → II para mover).
 - Nuevos botones Todos / Quitar / Añadir / Mover que apagan el resto del árbol y llevan la cámara a esos nodos.

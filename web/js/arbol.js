@@ -33,7 +33,7 @@ export function arbol(root) {
   const asa = h('button.asa.solomovil', { 'aria-expanded': 'false', onclick: () => { const p = root.classList.toggle('plegado'); asa.setAttribute('aria-expanded', String(!p)); } }), info = h('div'), sug = h('div'), globo = h('div.globo', { hidden: true });
   const find = h('input', { type: 'search', placeholder: L('Buscar nodo o estadística', 'Search node or stat'), style: 'width:100%', oninput: () => { const q = find.value.trim().toLowerCase(); match = q.length > 1 ? new Set(G.V.filter(n => vis(n) && (n.n + ' ' + n.s.join(' ') + ' ' + n.s.map(M).join(' ')).toLowerCase().includes(q)).map(n => n.i)) : null; count.textContent = match ? L(`${match.size} nodos resaltados`, `${match.size} nodes highlighted`) : ''; paint(); } });
   const count = h('div.tenue.mini');
-  let flt = S.difFlt || 'todos', modo = S.modoSet || 0, sets = {}, osets = {}, diff = new Map(), match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
+  let vista = 'cambios', flt = S.difFlt || 'todos', modo = S.modoSet || 0, sets = {}, osets = {}, diff = new Map(), match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
   if (matchMedia('(max-width: 760px)').matches) root.classList.add('plegado');
   fill(root, cv, h('div.sobre.izq', asa, info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
   const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
@@ -74,7 +74,7 @@ export function arbol(root) {
     const marks = [];
     for (const n of G.V) {
       if (!R[n.t] || !vis(n) || !inV(n)) continue;
-      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1) * (n.dentro ? Math.max(.85, G.k) : 1), dim = (match && !match.has(n.i)) || (other && flt !== 'todos' && !(diff.get(n.i)?.k === flt));
+      const on = alloc.has(n.i), can = path.has(n.i), r = R[n.t] * (n.a && n.t === 'Notable' ? 1.15 : 1) * (n.dentro ? Math.max(.85, G.k) : 1), dim = (match && !match.has(n.i)) || (other && vista === 'cambios' && flt !== 'todos' && !(diff.get(n.i)?.k === flt));
       cx.globalAlpha = dim ? .22 : 1;
       if (far || !sk) { cx.fillStyle = on ? '#f0b452' : can ? '#ffe2a6' : diff.has(n.i) ? '#d9e2ff' : n.t === 'Normal' ? co('nudo', '#5b6a90') : co('nudo2', '#8c9cc6'); cx.beginPath(); cx.arc(n.x, n.y, r * (n.t === 'Normal' ? .8 : 1), 0, 7); cx.fill(); }
       else {
@@ -86,7 +86,7 @@ export function arbol(root) {
       const ring = deps.has(n.i) ? '#f08a76' : sets[n.i] && on ? SETC[sets[n.i]] : can && modo && !n.a ? SETC[modo] : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : null;
       if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
       const d = diff.get(n.i);
-      if (d && (flt === 'todos' || d.k === flt)) marks.push(() => {
+      if (d && vista === 'cambios' && (flt === 'todos' || d.k === flt)) marks.push(() => {
         const u = 1 / cam.z, rr = r * 1.5 + 3 * u, cur = S.difCur === n.i, col = d.k === 'q' ? '#c9d0e8' : CATC(d.b), br = Math.max(r * .62, 8 * u), bx = n.x + rr * .72, by = n.y - rr * .72;
         cx.lineWidth = Math.max(10, 2.6 * u); cx.strokeStyle = col; cx.setLineDash(d.k === 'p' || d.k === 'q' ? [r * .45, r * .35] : []); cx.beginPath(); cx.arc(n.x, n.y, rr, 0, 7); cx.stroke(); cx.setLineDash([]);
         if (cur) { cx.strokeStyle = '#ffffff'; cx.lineWidth = Math.max(16, 4 * u); cx.beginPath(); cx.arc(n.x, n.y, rr + 22 * u, 0, 7); cx.stroke(); }
@@ -138,6 +138,7 @@ export function arbol(root) {
   cv.onpointerleave = e => { if (e.pointerType === 'touch') return; hot = null; seq++; globo.hidden = true; path = new Set(); deps = new Set(); paint(); };
   cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0013), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   async function click(n) {
+    if (vista === 'otro') return;
     if (S.busy) return; globo.hidden = true;
     if (n.at || (n.mv && n.o)) {
       const opts = n.o.map((o, i) => ({ o, i })).filter(({ o }) => !o.u || o.u.some(u => alloc.has(u)));
@@ -169,7 +170,10 @@ export function arbol(root) {
     const sig = () => { const l = activos(); if (!l.length) return; const k = l.findIndex(x => x.n.i === S.difCur); const x = l[(k + 1) % l.length]; S.difCur = x.n.i; ir(x.n); };
     const btn = (k, ico, txt) => h('button.mini', { role: 'radio', 'aria-checked': String((S.difFlt || 'todos') === k), style: `display:flex;justify-content:space-between;align-items:center;width:100%;padding:7px 10px;margin:4px 0;${(S.difFlt || 'todos') === k ? 'border:2px solid var(--fill-accent)' : ''}`, onclick: () => { S.difFlt = k; S.difCur = null; const q = lista.filter(x => k === 'todos' || x.k === k).map(x => x.n); if (q.length) fit(q.length > 1 ? q : [{ x: q[0].x - 500, y: q[0].y - 500 }, { x: q[0].x + 500, y: q[0].y + 500 }], 400); update(); } }, h('span', ico, ' ', txt), h('b', String(cnt[k])));
     const l = activos(), pos = l.findIndex(x => x.n.i === S.difCur);
-    return h('div.panel.mini', { style: 'margin-bottom:10px' },
+    const VI = [['cambios', L('Cambios', 'Changes')], ['mio', L('Mi árbol', 'My tree')], ['otro', L('Su árbol', 'Their tree')]], vs = S.difVista || 'cambios';
+    const sel = h('div', { role: 'radiogroup', 'aria-label': L('Qué árbol ver', 'Which tree to show'), style: 'display:flex;gap:4px;margin:0 0 8px' }, VI.map(([k, t]) => h('button.mini', { role: 'radio', 'aria-checked': String(vs === k), style: `flex:1;white-space:nowrap;padding:6px 4px;${vs === k ? 'border:2px solid var(--fill-accent)' : ''}`, onclick: () => { S.difVista = k; update(); } }, t)));
+    if (vs !== 'cambios') return h('div.panel.mini', { style: 'margin-bottom:10px' }, sel, h('p.tenue', { style: 'margin:0' }, vs === 'mio' ? L('Estás viendo tu árbol, sin marcas.', 'Showing your tree, no marks.') : L(`Estás viendo el árbol de «${S.otherName}», solo para mirar: no se puede cambiar desde aquí.`, `Showing the tree of “${S.otherName}”, view only.`)), h('div.fila', { style: 'margin-top:8px' }, h('button.mini', { onclick: igualar }, L('Igualar mi árbol a este', 'Match my tree to this'))));
+    return h('div.panel.mini', { style: 'margin-bottom:10px' }, sel,
       h('p.tenue', { style: 'margin:0 0 6px' }, L('Elige qué cambios ver. − quitar, + añadir (el color es el juego de armas) y N → II mover.', 'Pick which changes to show. − remove, + add (colour = weapon set) and N → II move.')),
       h('div', { role: 'radiogroup', 'aria-label': L('Tipo de cambio', 'Change type') }, btn('todos', '', L('Todos', 'All')), btn('q', '−', L('Quitar', 'Remove')), btn('p', '+', L('Añadir', 'Add')), btn('m', '⇄', L('Mover', 'Move'))),
       h('div.fila', { style: 'margin-top:8px;gap:8px;align-items:center' }, h('button.mini', { style: 'flex:1', onclick: sig }, L('Siguiente cambio', 'Next change')), h('span.tenue', pos >= 0 ? L(`${pos + 1} de ${l.length}`, `${pos + 1} of ${l.length}`) : L(`${l.length} en total`, `${l.length} total`))),
@@ -199,6 +203,8 @@ export function arbol(root) {
   const update = () => {
     const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; diff = new Map(); flt = S.difFlt || 'todos'; osets = S.other?.tree.sets || {};
     if (other) { const os = osets, cat = (al, st, i) => al.has(i) ? (st[i] || 0) : -1; for (const n of T.nodes) { if (n.t === 'ClassStart' || n.t === 'AscendClassStart' || granted.has(n.i) || (n.a && n.a !== b.asc) || !R[n.t]) continue; const a = cat(alloc, sets, n.i), bb = cat(other, os, n.i); if (a !== bb) diff.set(n.i, { a, b: bb, k: a >= 0 && bb < 0 ? 'q' : a < 0 && bb >= 0 ? 'p' : 'm' }); } }
+    vista = S.other && S.showOther ? (S.difVista || 'cambios') : 'cambios'; if (vista !== 'cambios') flt = 'todos';
+    if (vista === 'otro') { const o = S.other, oa = o.asc; if (Gasc !== oa) { G = colocar(T, oa); Gasc = oa; } alloc = new Set(o.tree.alloc); granted = new Set(o.tree.granted || []); over = o.tree.over || {}; sets = o.tree.sets || {}; other = null; }
     path = new Set(); deps = new Set();
     const p = b.points, sh = p.w1 + p.w2 + p.w3 - Math.max(p.w1, p.w2, p.w3);
     fill(asa, h('span', L('Puntos', 'Points'), ' ', h('b', `${p.used - sh}`)), b.asc ? h('span', N(b.asc), ' ', h('b', `${p.asc}/8`)) : h('span', L('Sin ascendencia', 'No ascendancy')), h('span.flecha', '▴'));
