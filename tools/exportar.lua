@@ -19,16 +19,29 @@ for id, n in pairs(build.spec.nodes) do
 		nodes[#nodes + 1] = e
 	end
 end
+-- Igual que Path of Building: el arco puede venir de la órbita de la conexión (cualquier par de nodos) o del centro del grupo
+local function centro(c, n1, n2)
+	local conn
+	for _, k in pairs(n1.connections or {}) do if k.id == n2.id then conn = k break end end
+	if conn and conn.orbit ~= 0 and tree.orbitRadii[math.abs(conn.orbit) + 1] then
+		local r = tree.orbitRadii[math.abs(conn.orbit) + 1] * (tree.scaleImage or 1)
+		local dx, dy = n2.x - n1.x, n2.y - n1.y
+		local dist = math.sqrt(dx * dx + dy * dy)
+		if dist < r * 2 then
+			local perp = math.sqrt(r * r - dist * dist / 4) * (conn.orbit > 0 and 1 or -1)
+			return n1.x + dx / 2 + perp * (dy / dist), n1.y + dy / 2 - perp * (dx / dist)
+		end
+	end
+	if n1.group and n1.group == n2.group then return n1.group.x * (tree.scaleImage or 1), n1.group.y * (tree.scaleImage or 1) end
+end
 for _, c in pairs(tree.connectors) do
 	local a, b = c.nodeId1, c.nodeId2
 	local n1, n2 = tree.nodes[a], tree.nodes[b]
 	if n1 and n2 and n1.type ~= "OnlyImage" and n2.type ~= "OnlyImage" then
-		local k = math.min(a, b) .. ":" .. math.max(a, b)
-		if not seen[k] then seen[k] = true
-			local e = arr { a, b }
-			if c.type ~= "LineConnector" and n1.group == n2.group and n1.o == n2.o and n1.group then e[3] = r1(n1.group.x * (tree.scaleImage or 1)); e[4] = r1(n1.group.y * (tree.scaleImage or 1)) end
-			edges[#edges + 1] = e
-		end
+		local e = arr { a, b }
+		if c.type ~= "LineConnector" then local cx, cy = centro(c, n1, n2); if cx then e[3] = r1(cx); e[4] = r1(cy) end end
+		local k = math.min(a, b) .. ":" .. math.max(a, b) .. ":" .. tostring(e[3]) .. ":" .. tostring(e[4])
+		if not seen[k] then seen[k] = true; edges[#edges + 1] = e end
 	end
 end
 local sprites = { file = {}, icons = {} }

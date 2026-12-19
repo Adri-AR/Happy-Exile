@@ -29,13 +29,17 @@ export function habilidades(root, arg) {
       } catch (e) { fail(e); }
     }; load();
   }
+  const act1c = g => g.gems.some(x => !x.support);
   const draw = () => {
     const b = S.b, o = b.options;
     const OPT = { statSet: L('Parte de la habilidad que se calcula', 'Part of the skill being calculated'), part: L('Modo de uso', 'Mode'), minion: L('Esbirro', 'Minion'), minionSkill: L('Habilidad del esbirro', 'Minion skill') };
     fill(root, h('div.cab', h('div', h('h1', L('Habilidades', 'Skills')), h('p', L('La habilidad resaltada es la que se usa para calcular tu daño.', 'The highlighted skill is the one used to calculate your damage.'))), h('button.pri', { onclick: addMain }, L('Añadir habilidad', 'Add skill'))),
       ...b.skills.map((g, i) => {
         const isMain = b.main === i + 1, act1 = g.gems.filter(x => !x.support), meta = act1.find(esMeta), nSup = g.gems.filter(x => x.support).length;
-        if (cfg.mode === 'simple' && g.source && !isMain) return null;
+        if (cfg.mode === 'simple' && g.source && !isMain) {
+          const a = g.gems.find(x => !x.support), de = /^Tree:/.test(g.source) ? L('Te la da el árbol de pasivas (tu ascendencia)', 'Given by your passive tree (your ascendancy)') : L('Te la da un objeto', 'Given by an item');
+          return h('section.grupo', { class: g.enabled ? '' : 'off' }, h('div.fila.entre', h('h2.fila', a && gema(a, 40), N(g.display) || (a && N(a.name)) || ''), h('div.fila', act1c(g) ? h('button', { onclick: () => act('skill', { action: 'main', group: i + 1 }) }, L('Usar como principal', 'Use as main')) : null)), h('p.mini.tenue', de));
+        }
         const arte = habUrl(act1[0]?.eff); return h('section.grupo', { class: (isMain ? 'pral ' : '') + (g.enabled ? '' : 'off') + (arte ? ' arte' : ''), style: arte ? `--arte:url(${arte})` : '' }, h('div.fila.entre', h('h2.fila', act1[0] && gema(act1[0], 48), act1.length ? act1.map(x => N(x.name)).join(', ') : N(g.display) || L('Solo apoyos', 'Supports only'), g.source && h('span.mini.tenue', L(' (viene de un objeto o del árbol)', ' (from an item or the tree)'))),
           h('div.fila', !isMain && act1.length ? h('button', { onclick: () => act('skill', { action: 'main', group: i + 1 }) }, L('Usar como principal', 'Use as main')) : null, act1.length || g.source ? h('button', { onclick: () => mejores(i) }, L('Gemas compatibles', 'Compatible gems')) : null,
             h('button.li', { onclick: () => act('skill', { action: 'toggle', group: i + 1 }) }, g.enabled ? L('Desactivar', 'Turn off') : L('Activar', 'Turn on')), !g.source && h('button.li', { onclick: () => act('skill', { action: 'removeGroup', group: i + 1 }) }, L('Quitar', 'Remove')))),

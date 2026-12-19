@@ -1,5 +1,5 @@
 import { fill, $, h, L, S, D, cfg, nf, pct, M, N, eng, fail, deltas, toast, dialog } from './base.js';
-import { act } from './app.js';
+import { act, go } from './app.js';
 import { claseUrl } from './visual.js';
 const R = { Normal: 46, Notable: 68, Keystone: 98, Socket: 68, AscendClassStart: 60, ClassStart: 0 };
 const FR = { Normal: ['PSSkillFrame', 'PSSkillFrameHighlighted', 'PSSkillFrameActive'], Notable: ['NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated'], Keystone: ['KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated'], Socket: ['JewelFrameUnallocated', 'JewelFrameCanAllocate', 'JewelFrameAllocated'] };
@@ -78,7 +78,7 @@ export function arbol(root) {
         cx.globalAlpha = dim ? .22 : 1; const f = I[(FR[n.t] || FR.Normal)[on ? 2 : can ? 1 : 0]]; if (f) { const g = n.t === 'Keystone' ? 1.28 : 1.22; cx.drawImage(fr, f[1], f[2], f[3], f[4], n.x - r * g, n.y - r * g, r * g * 2, r * g * 2); }
       }
       cx.globalAlpha = 1;
-      const ring = deps.has(n.i) ? '#f08a76' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
+      const ring = deps.has(n.i) ? '#f08a76' : other && alloc.has(n.i) && !other.has(n.i) && !granted.has(n.i) && n.t !== 'ClassStart' ? '#ff5d5d' : match?.has(n.i) ? '#86d3a1' : hi.has(n.i) ? '#ffffff' : other && other.has(n.i) && !on ? '#86bdf0' : null;
       if (ring) { cx.strokeStyle = ring; cx.lineWidth = Math.max(10, 2.6 / cam.z); cx.beginPath(); cx.arc(n.x, n.y, r * 1.35 + 2 / cam.z, 0, 7); cx.stroke(); }
     }
   }
@@ -156,6 +156,8 @@ export function arbol(root) {
     fill(asa, h('span', L('Puntos', 'Points'), ' ', h('b', `${p.used - sh}`)), b.asc ? h('span', N(b.asc), ' ', h('b', `${p.asc}/8`)) : h('span', L('Sin ascendencia', 'No ascendancy')), h('span.flecha', '▴'));
     fill(info, h('div.fila.entre', h('h3', L('Puntos usados', 'Points used')), h('b', `${p.used - sh}`)), p.w1 + p.w2 ? h('div.fila.entre.mini.tenue', h('span', L('Por juego de armas', 'Per weapon set')), h('span', `${p.w1} / ${p.w2}`)) : '',
       h('div.fila', { style: 'margin-bottom:10px' }, h('button', { onclick: () => suggest('dps') }, L('Más daño', 'More damage')), h('button', { onclick: () => suggest('def') }, L('Más aguante', 'More toughness'))), S.other ? h('label.fila.mini', { style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: !!S.showOther, onchange: e => { S.showOther = e.target.checked; update(); } }), L('Ver en azul el árbol de «', 'Show in blue the tree of “') + S.otherName + L('»', '”')) : '',
+      S.other && S.showOther ? (() => { const quita = [...alloc].filter(i => !other.has(i) && !granted.has(i)).map(i => D.nodo.get(i)).filter(n => n && n.t !== 'ClassStart' && n.t !== 'AscendClassStart'), pon = [...other].filter(i => !alloc.has(i)).map(i => D.nodo.get(i)).filter(n => n && n.t !== 'ClassStart' && n.t !== 'AscendClassStart'); return h('div.panel.mini', { style: 'margin-bottom:10px' }, h('div', h('span', { style: 'color:#86bdf0' }, '● '), L(`Azul: ${pon.length} nodos que él tiene y tú no.`, `Blue: ${pon.length} nodes it has and you do not.`)), h('div', h('span', { style: 'color:#ff5d5d' }, '◯ '), L(`Rojo: ${quita.length} nodos tuyos que él no tiene (los que te sobran).`, `Red: ${quita.length} nodes of yours it does not have (the ones you could drop).`)), quita.length ? h('button.li.mini', { style: 'margin-top:6px', onclick: () => { const n = quita[0]; hi = new Set(quita.map(x => x.i)); fit([{ x: n.x - 600, y: n.y - 600 }, { x: n.x + 600, y: n.y + 600 }], 200); update(); } }, L('Ir a los que sobran', 'Go to the ones to drop')) : null); })() : null,
+      S.other ? h('button', { style: 'margin-bottom:10px', onclick: () => go('comparar') }, '← ' + L('Volver a la comparación', 'Back to the comparison')) : null,
       panelAsc(),
       cfg.mode === 'adv' ? h('button.li.mini', { onclick: () => { hi = new Set(); act('resetTree'); } }, L('Vaciar el árbol', 'Clear the tree')) : '');
     paint();

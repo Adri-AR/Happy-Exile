@@ -52,10 +52,23 @@ function drawBar() {
   fill(bar, h('button.logo', { onclick: () => inicio(), title: L('Volver al inicio', 'Back to start') }, h('img', { src: 'img/logo-mini.png', alt: '' }), 'Happy Exile'),
     ...(b ? [h('span.nom.solopc', { title: S.name }, S.name || L('Build sin guardar', 'Unsaved build')),
       h('button.li.clase', { onclick: personaje }, `${b.asc || className(b.class)} ${L('nivel', 'level')} ${b.level}`),
-      h('button.solopc', { disabled: !b.canUndo, onclick: () => act('undo'), title: 'Ctrl+Z' }, L('Deshacer', 'Undo')), h('button.solopc', { disabled: !b.canRedo, onclick: () => act('redo'), title: 'Ctrl+Y' }, L('Rehacer', 'Redo'))] : []),
+      h('button.solopc', { disabled: !b.canUndo, onclick: () => act('undo'), title: 'Ctrl+Z' }, L('Deshacer', 'Undo')), h('button.solopc', { disabled: !b.canRedo, onclick: () => act('redo'), title: 'Ctrl+Y' }, L('Rehacer', 'Redo')),
+        h('button.solopc', { disabled: !S.dirty || !S.saved, onclick: vuelveGuardado, title: L('Descarta todos los cambios hechos desde el último guardado', 'Discards every change made since the last save') }, L('Volver a lo guardado', 'Revert to saved'))] : []),
     h('span.esp'), h('div.solopc', mode),
     ...(b ? [h('button.solopc', { onclick: compartir }, L('Compartir', 'Share')), h('button.solomovil.icono', { disabled: !b.canUndo, onclick: () => act('undo'), 'aria-label': L('Deshacer', 'Undo') }, ic('deshacer', 20)), h('button.pri', { onclick: () => guardar() }, L('Guardar', 'Save'))] : []), h('button.solopc', { onclick: ajustes }, L('Ajustes', 'Settings')),
     h('button.solomovil.icono', { onclick: menuMovil, 'aria-label': L('Más opciones', 'More options') }, ic('menu', 22)));
+}
+/** Descarta todo lo hecho desde el último guardado. Avisa antes, porque no se puede deshacer. */
+function vuelveGuardado() {
+  if (!S.saved || !S.dirty) return;
+  const nombre = S.name ? ` «${S.name}»` : '';
+  dialog(L('Volver a lo guardado', 'Revert to saved'), h('div.col',
+    h('p', L(`Se perderán todos los cambios que has hecho desde el último guardado de la build${nombre}.`, `Every change you made since the last save of the build${nombre} will be lost.`)),
+    h('p', h('b', L('No se podrá deshacer, ni con Ctrl+Z.', 'This cannot be undone, not even with Ctrl+Z.')))),
+  { buttons: [{ t: L('Descartar los cambios', 'Discard changes'), pri: true, do: async () => {
+    cargando(true);
+    try { S.b = await eng('load', { xml: S.saved }); S.rev = (S.rev || 0) + 1; S.prev = null; S.dirty = false; view = null; refresh(); toast(L('He vuelto a lo último guardado.', 'Back to the last saved version.')); } catch (e) { fail(e); } finally { cargando(false); }
+  } }] });
 }
 /** En el móvil, lo que no cabe arriba va en este menú. */
 function menuMovil() {

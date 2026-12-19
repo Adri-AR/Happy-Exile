@@ -1,5 +1,14 @@
 # Novedades
 
+## 1.0.5
+
+- Botón «Volver a lo guardado» para quitar todos los cambios hasta el último guardado (avisa antes de hacerlo).
+- En Equipo, la «Tienda» de cada hueco: buscas únicos con su precio de poe.ninja y ves cuánto costaría hacer una pieza rara parecida a la tuya, con acceso al crafteo y al comercio.
+- Al comparar builds se comparan las gemas de apoyo habilidad por habilidad, y puedes ponerte las que te faltan.
+- Al comparar árboles, los nodos que te sobran salen en rojo (y los que te faltan en azul), y hay un botón para volver a la comparación.
+- Arreglado el árbol: muchas conexiones curvas se dibujaban como líneas rectas que no existen.
+- En Habilidades (modo Sencillo) ya se ven las habilidades que da la ascendencia, y se actualizan al cambiar de ascendencia.
+
 ## 1.0.4
 
 - Al craftear ves las estadísticas del objeto (daño, defensas, requisitos) y cambian según los modificadores que elijas.
