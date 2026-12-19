@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.0.7
+
+- Juegos de armas con los mismos colores que en el juego: I en rojo, II en verde (y III en azul). Los nodos, los caminos entre nodos y la vista previa al pasar el ratón toman el color del juego que tengas elegido.
+- Las casillas I y II de las habilidades también llevan su color.
+
 ## 1.0.6
 
 - Árbol: ahora distingues los puntos normales de los de cada juego de armas (I y II). Eliges dónde van los nodos nuevos, ves los contadores de cada uno y los nodos de un juego salen con un aro de color.
