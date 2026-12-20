@@ -1,5 +1,8 @@
 # Novedades
 
+## 1.0.12
+- En Equipo hay una casilla "Mismas armas en los dos juegos de armas", como el bloqueo del juego: cambiar un arma la cambia en los dos juegos. Al desmarcarla, cada juego queda con su copia.
+
 ## 1.0.11
 - Al comparar árboles puedes cambiar entre tres vistas con un botón: Cambios, Mi árbol (sin marcas) y Su árbol (el de la otra build, solo para mirar).
 

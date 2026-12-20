@@ -247,7 +247,7 @@ function H.state()
 	return {
 		level = build.characterLevel, class = spec.curClassName, classId = spec.curClassId, asc = spec.curAscendClassName ~= "None" and spec.curAscendClassName or nil, ascId = spec.curAscendClassId,
 		treeVersion = spec.treeVersion, main = build.mainSocketGroup,
-		nsets = build.itemsTab:GetWeaponSetCount(), wset = build.itemsTab.activeItemSet.weaponSet or 1,
+		wlock = (function() local s = build.itemsTab.slots; for _, g in ipairs({ { "Weapon 1", "Weapon 1 Swap" }, { "Weapon 2", "Weapon 2 Swap" } }) do local a, b = s[g[1]], s[g[2]]; if a and b and (a.selItemId or 0) ~= 0 and a.selItemId == b.selItemId then return true end end return false end)(), nsets = build.itemsTab:GetWeaponSetCount(), wset = build.itemsTab.activeItemSet.weaponSet or 1,
 		points = { used = used, asc = asc, w1 = w1, w2 = w2, w3 = w3, extra = o.ExtraPoints or 0, text = strip(build.controls.pointDisplay.str), need = strip(build.controls.pointDisplay.req) },
 		m = metrics(o), stats = displayStats(), warnings = warn,
 		tree = { alloc = alloc, over = attrs, sets = sets, granted = granted },
@@ -485,6 +485,17 @@ function H.tryItem(p)
 	r.before = small(b)
 	return r
 end
+local WGROUPS = { { "Weapon 1", "Weapon 1 Swap" }, { "Weapon 2", "Weapon 2 Swap" } }
+local function setLinked(slot, id)
+	local it = build.itemsTab
+	local s = it.slots[slot]; local before = s.selItemId or 0
+	for _, g in ipairs(WGROUPS) do
+		if g[1] == slot or g[2] == slot then
+			for _, n in ipairs(g) do local o = it.slots[n]; if o and n ~= slot and before ~= 0 and o.selItemId == before then o:SetSelItemId(id) end end
+		end
+	end
+	s:SetSelItemId(id)
+end
 H.equip = function(p) return mutate(function()
 	local it = build.itemsTab
 	local item = p.id and it.items[p.id] or parse(p.raw)
@@ -495,10 +506,28 @@ H.equip = function(p) return mutate(function()
 		for _, s in ipairs(v) do if s.selItemId == 0 then slot = s.slotName break end end
 		slot = slot or (v[1] and v[1].slotName)
 	end
-	if slot then it.slots[slot]:SetSelItemId(item.id) end
+	if slot then setLinked(slot, item.id) end
 	it:PopulateSlots(); it:AddUndoState()
 end) end
-H.unequip = function(p) return mutate(function() build.itemsTab.slots[p.slot]:SetSelItemId(0); build.itemsTab:PopulateSlots(); build.itemsTab:AddUndoState() end) end
+H.unequip = function(p) return mutate(function() setLinked(p.slot, 0); build.itemsTab:PopulateSlots(); build.itemsTab:AddUndoState() end) end
+H.lockWeapons = function(p) return mutate(function()
+	local it = build.itemsTab
+	for _, g in ipairs(WGROUPS) do
+		local a, b = it.slots[g[1]], it.slots[g[2]]
+		if a and b then
+			if p.on then
+				local id = (a.selItemId or 0) ~= 0 and a.selItemId or b.selItemId or 0
+				if (p.from == 2 and (b.selItemId or 0) ~= 0) then id = b.selItemId end
+				if (p.from == 1 and (a.selItemId or 0) ~= 0) then id = a.selItemId end
+				a:SetSelItemId(id); b:SetSelItemId(id)
+			elseif (a.selItemId or 0) ~= 0 and a.selItemId == b.selItemId then
+				local src = it.items[b.selItemId]
+				if src then local cp = parse(src.raw); it:AddItem(cp, true); it:PopulateSlots(); b:SetSelItemId(cp.id) end
+			end
+		end
+	end
+	it:PopulateSlots(); it:AddUndoState()
+end) end
 H.deleteItem = function(p) return mutate(function() build.itemsTab:DeleteItem(build.itemsTab.items[p.id]) end) end
 H.editItem = function(p) return mutate(function()
 	local it = build.itemsTab
