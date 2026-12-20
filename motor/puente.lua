@@ -68,6 +68,44 @@ do
 	end
 end
 
+------------------------------------------------------------------ emboscada (Ambushing)
+-- El motor lee "X with Ambushing Skills" pero descarta la línea por el resto de texto. Aquí se lee la parte
+-- útil y se le añade la condición "Ambushing", que se activa con la casilla de Situación de combate.
+do
+	local prev = modLib.parseMod
+	modLib.parseMod = function(line, ...)
+		if type(line) == "string" then
+			local base = line:match("^(.-) with Ambushing %a*%s?Skills$") or line:match("^(.-) with Ambushing Skills$")
+			if base then
+				local l, extra = prev(base, ...)
+				if l and not extra and #l > 0 then
+					local r = copyTable(l)
+					for _, m in ipairs(r) do t_insert(m, { type = "Condition", var = "Ambushing" }) end
+					return r
+				end
+			end
+		end
+		return prev(line, ...)
+	end
+	-- efectos de las propias habilidades cuando atacan desde emboscada
+	local M = data.skillStatMap
+	local function cond(v) return { type = "Condition", var = v } end
+	M["active_skill_damage_+%_final_while_dual_wielding_when_ambushing"] = { { name = "Damage", type = "MORE", flags = 0, keywordFlags = 0, cond("DualWielding"), cond("Ambushing") } }
+	M["num_additional_projectiles_per_darkness_consumed"] = { { name = "ProjectileCount", type = "BASE", flags = 0, keywordFlags = 0, { type = "Multiplier", var = "DarknessSpent" }, cond("Ambushing") } }
+	-- opciones de Situación de combate
+	local cfg = require("Modules.ConfigOptions")
+	local pos
+	for i, v in ipairs(cfg) do if v.var == "conditionStealthBrokenRecently" then pos = i end end
+	if pos then
+		t_insert(cfg, pos + 1, { var = "conditionAmbushing", type = "check", label = "Are you attacking from Ambush?", ifCond = "Ambushing",
+			tooltip = "Activa los modificadores 'con habilidades de emboscada' y los efectos de las habilidades que cambian al emboscar.",
+			apply = function(val, modList, enemyModList) modList:NewMod("Condition:Ambushing", "FLAG", true, "Config") end })
+		t_insert(cfg, pos + 2, { var = "multiplierDarknessSpent", type = "count", label = "Darkness spent on the Ambush:", ifMult = "DarknessSpent",
+			tooltip = "Oscuridad que gastas al emboscar (solo cuenta si estás atacando desde emboscada).",
+			apply = function(val, modList, enemyModList) modList:NewMod("Multiplier:DarknessSpent", "BASE", val, "Config") end })
+	end
+end
+
 local hookRage
 local rageHooked
 hookRage = function()
@@ -107,7 +145,7 @@ local KEYS = { "Life", "LifeUnreserved", "Mana", "ManaUnreserved", "EnergyShield
 	"FireResistTotal", "ColdResistTotal", "LightningResistTotal", "ChaosResistTotal",
 	"Armour", "Evasion", "EvadeChance", "MeleeEvadeChance", "PhysicalDamageReduction", "EffectiveBlockChance", "EffectiveSpellBlockChance", "DeflectChance",
 	"LifeRegenRecovery", "EnergyShieldRegenRecovery", "ManaRegenRecovery", "LifeLeechGainRate", "EnergyShieldLeechGainRate", "ManaLeechGainRate", "NetLifeRegen", "NetManaRegen",
-	"TotalDPS", "CombinedDPS", "FullDPS", "AverageHit", "AverageDamage", "Speed", "CritChance", "CritMultiplier", "HitChance", "TotalDotDPS", "BleedDPS", "IgniteDPS", "PoisonDPS", "WithDotDPS",
+	"TotalDPS", "CombinedDPS", "FullDPS", "AverageHit", "AverageDamage", "Speed", "ProjectileCount", "CritChance", "CritMultiplier", "HitChance", "TotalDotDPS", "BleedDPS", "IgniteDPS", "PoisonDPS", "WithDotDPS",
 	"ManaCost", "ManaPerSecondCost", "LifeCost", "EffectiveMovementSpeedMod", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "StunThreshold", "Cooldown", "TotalNumberOfHits", "EHPSurvivalTime", "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax", "EnergyShieldRecoveryCap", "BlockChance", "SpellBlockChance", "AccuracyHitChance" }
 local function dpsOf(o)
 	if (o.FullDPS or 0) > 0 then return o.FullDPS, "full" end
@@ -721,7 +759,7 @@ function H.config(p)
 	local set = ct.configSets[ct.activeConfigSetId]
 	ct.toggleConfigs = p and p.all or false
 	local r, section = arr {}, "General"
-	for _, v in ipairs(LoadModule("Modules/ConfigOptions")) do
+	for _, v in ipairs(require("Modules.ConfigOptions")) do
 		if v.section then section = v.section
 		elseif v.var and v.type and v.var ~= "customMods" then
 			local c = ct.varControls[v.var]
@@ -901,7 +939,7 @@ function H.effects()
 	local input = ct.configSets[ct.activeConfigSetId].input
 	local d0, e0 = quick()
 	local r = {}
-	for _, v in ipairs(LoadModule("Modules/ConfigOptions")) do
+	for _, v in ipairs(require("Modules.ConfigOptions")) do
 		if v.var and v.type == "check" and not v.var:find("^quest") then
 			local c = ct.varControls[v.var]
 			local ok, shown = pcall(function() return c and c.shown() end)

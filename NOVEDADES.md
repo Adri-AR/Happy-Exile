@@ -1,5 +1,8 @@
 # Novedades
 
+## 1.0.14
+- Emboscada: en Situación de combate hay dos opciones nuevas, «¿Atacas desde una emboscada?» y «Oscuridad gastada». La primera activa las mejoras «con habilidades de emboscada» del árbol y los objetos (daño, crítico) y los efectos de las habilidades al emboscar; la segunda suma proyectiles en Whirling Blades. El empalamiento y algunos efectos sueltos (Marchitar, Sangre corrupta) siguen sin calcularse.
+
 ## 1.0.13
 - Arreglo del daño en habilidades con veneno o sangrado que se usan de una en una (por ejemplo Viper Strike): el número principal ahora cuenta el golpe más el veneno, como "Daño por uso". Antes solo salía el golpe y parecía muy bajo.
 
