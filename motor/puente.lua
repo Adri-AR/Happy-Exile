@@ -112,6 +112,7 @@ local KEYS = { "Life", "LifeUnreserved", "Mana", "ManaUnreserved", "EnergyShield
 local function dpsOf(o)
 	if (o.FullDPS or 0) > 0 then return o.FullDPS, "full" end
 	local d = (o.CombinedDPS or 0) + (o.Minion and o.Minion.CombinedDPS or 0)
+	if (o.CombinedAvg or 0) > (o.CombinedDPS or 0) * 1.0001 and (o.CombinedDPS or 0) > 0 then return o.CombinedAvg, "hit" end
 	if d <= 0 then d = o.CombinedAvg or o.AverageDamage or 0; return d, "hit" end
 	return d, "main"
 end

@@ -1,5 +1,8 @@
 # Novedades
 
+## 1.0.13
+- Arreglo del daño en habilidades con veneno o sangrado que se usan de una en una (por ejemplo Viper Strike): el número principal ahora cuenta el golpe más el veneno, como "Daño por uso". Antes solo salía el golpe y parecía muy bajo.
+
 ## 1.0.12
 - En Equipo hay una casilla "Mismas armas en los dos juegos de armas", como el bloqueo del juego: cambiar un arma la cambia en los dos juegos. Al desmarcarla, cada juego queda con su copia.
 
