@@ -1,5 +1,39 @@
 # Novedades
 
+## 1.0.15
+
+- Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
+  - Fix issue form labels not matching repo labels (#2902)
+  - Fix several tree-related bugs by exporting from the game data (#2833)
+  - Update Discord names
+  - Fix Perforate, Pestilent Volley, and Ice Nova descriptions (#2926)
+  - Show selected travel attributes in build planner notes (#2913)
+  - Add support for a few new 1.0 skills (#2822)
+  - Fix more skills (#2937)
+  - Fix flaky test (#2920)
+  - Fix some incorrect 1.0 support stat mappings (#2914)
+  - Fix minimum light stun chance being too high (#2934)
+  - Add support for some 1.0 uniques (#2876)
+  - Track Blazing Critical separately from recent critical hits (#2932)
+  - Add support for Parry damage per ev/armour on shield (#2863)
+  - Fix Flameblast hit rate calculation (#2861)
+  - Fix offhand modifier sorting and previews across item and weapon sets (#2860)
+  - Add support for Pale Sovereign's Demand (#2854)
+  - Add 1.0 Bloodmarked mods (#2873)
+  - Jump to node when clicking calcs breakdown tree cell (#2834)
+  - Add support for Imminent Doom trigger (#2923)
+  - Fix Loyalty stacking additively (#2944)
+  - Add Surpassing aftershock chance for Slam skills and cap Earthquake's Aftershock by its limit (#2535)
+  - Fix nodes keeping weapon set colour after undo (#2943)
+  - Add Necrotic Poison, Toxic Growth mods, Plague Bearer support (#2779)
+  - Remove quest config options (#2951)
+  - Export anoint recipes for preview passive tree (#2890)
+  - Update unique item templates for PoE2 1.0 (#2726)
+  - Update mod parsing for "enemies you <verb> have ..." (#2378)
+  - Remove L from icon (#2965)
+  - Add source league to new uniques (#2966)
+  - Add support for Inspiring Leader banner elemental resistances (#2949)
+
 ## 1.0.14
 - Emboscada: en Situación de combate hay dos opciones nuevas, «¿Atacas desde una emboscada?» y «Oscuridad gastada». La primera activa las mejoras «con habilidades de emboscada» del árbol y los objetos (daño, crítico) y los efectos de las habilidades al emboscar; la segunda suma proyectiles en Whirling Blades. El empalamiento y algunos efectos sueltos (Marchitar, Sangre corrupta) siguen sin calcularse.
 
