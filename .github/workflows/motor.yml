@@ -24,6 +24,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.2 build-essential gcc
+      - run: pip install --quiet zstandard texture2ddecoder pillow
       - id: m
         run: bash tools/actualizar_motor.sh
       - name: Publicar o proponer
