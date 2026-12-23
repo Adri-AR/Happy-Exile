@@ -45,10 +45,35 @@ for _, c in pairs(tree.connectors) do
 	end
 end
 local sprites = { file = {}, icons = {} }
+-- Imágenes del árbol: PoB2 (desde 0.27) las guarda como texturas DDS con capas. Aquí se apuntan las que hacen falta;
+-- tools/arte.py las decodifica, monta las hojas skills.webp y frame.webp y rellena sprites.icons en arbol.json.
 local f = loadfile("TreeData/1_0/tree.lua")()
-for file, m in pairs(f.spriteCoords) do
-	if file == "skills.webp" or file == "frame.webp" then for k, v in pairs(m) do sprites.icons[k] = arr { file == "frame.webp" and 1 or 0, v.x, v.y, v.w, v.h } end end
+local FRAMES = {}
+for _, k in ipairs { "PSSkillFrame", "PSSkillFrameHighlighted", "PSSkillFrameActive", "NotableFrameUnallocated", "NotableFrameCanAllocate", "NotableFrameAllocated", "KeystoneFrameUnallocated", "KeystoneFrameCanAllocate", "KeystoneFrameAllocated", "JewelFrameUnallocated", "JewelFrameCanAllocate", "JewelFrameAllocated" } do FRAMES[k] = true end
+local arteArbol = { icons = {}, frames = {}, clases = {} }
+for file, m in pairs(f.ddsCoords or {}) do
+	local w = tonumber(file:match("^skills_(%d+)_"))
+	if w then
+		for k, v in pairs(m) do
+			local cur = arteArbol.icons[k]
+			if not cur or w > cur[3] then
+				if type(v) == "number" then arteArbol.icons[k] = { file, v, w }
+				elseif type(v) == "table" then arteArbol.icons[k] = { file, v[5], w, v[1], v[2], v[3], v[4] } end
+			end
+		end
+	elseif file:find("^group%-background") then
+		for k, v in pairs(m) do if FRAMES[k] and type(v) == "table" then arteArbol.frames[k] = { file, v[1], v[2], v[3], v[4], v[5] } end end
+	end
 end
+local fondos = {}
+for file, m in pairs(f.ddsCoords or {}) do
+	if file:find("^ascendancy%-background_1500") then for k, v in pairs(m) do if type(v) == "number" then fondos[k] = { file, v } end end end
+end
+for _, c in pairs(tree.classes) do
+	if c.background and fondos[c.background.image] then arteArbol.clases[c.name] = fondos[c.background.image] end
+	for _, a in pairs(c.ascendancies or {}) do if a.name and a.background and fondos[a.background.image] then arteArbol.clases[a.name] = fondos[a.background.image] end end
+end
+save("arbol_arte.json", arteArbol)
 local classes = arr {}
 for id, c in pairs(tree.classes) do
 	local l = arr {}
