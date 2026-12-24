@@ -1,5 +1,39 @@
 # Novedades
 
+## 1.0.16
+
+- Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
+  - Update 1.0.1 passive tree nodes (#3066)
+  - Fix Bejewelled 2H Sword Jewel and Rune sockets (#3067)
+  - Add support for various unique lines (#3049)
+  - Add support for Craving Slaughter notable (#3044)
+  - Add Skittering Stone minion (#3042)
+  - Add support for Waistgate's flask slot modifier (#3041)
+  - Show DPS for Infernal Step (#3028)
+  - Fix crashes when managing linked loadouts (#3026)
+  - Add support for Enduring Legacy and Ezomyte Standard (#3024)
+  - Update generic Exposure to 30% (#3057)
+  - Fix Full DPS calculations with Hollow Palm Technique (#3065)
+  - Fix Full DPS calculations losing Charm Slots and Spirit from equipment (#3064)
+  - Fix Parry to make attacks non-evadeable, fix Pin tooltip (#3060)
+  - Preserve crossbow skill mana cost when paired ammo skill has no cost (#2878)
+  - Inherently triggered skills without own cost have no cost (#3047)
+  - Fix default curse values applied by items (#3046)
+  - Fix Time-lost Jewels with reduced and increased effect (#3023)
+  - Fix incorrect Full DPS previews for builds that scale with the number of allocated passives (#3020)
+  - Fix Shield Darkness Enthroned not working properly (#3019)
+  - Fix skill level modifiers not applying to item-granted skills without a gem (#3048)
+  - Add support for Radiant Grief and Blackflame (#3011)
+  - [credit rntsza] Generalize hit frequency mappings for skills that hit at fixed intervals (#3010)
+  - Fix recalculation bug on skill gem page when dropdown is closed and no skill gems were selected (#3005)
+  - Keep pasted granted skill sections implicit (#3001)
+  - Fix Swift Affliction I & II, and Acute Affliction duration penalty being applied twice (#2999)
+  - Add socketLimit to trap base template (#2996)
+  - 1.0.1 Skill export.  Fixes #3068
+  - Fix skills incorrectly missing or having dual wield double hits (#2995)
+  - Add support for Indomitable Will and fix threshold breakdowns (#2993)
+  - Fix Avg Burst ignoring main hand and double hits (#2989)
+
 ## 1.0.15
 
 - Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
