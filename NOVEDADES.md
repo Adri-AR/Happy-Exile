@@ -1,5 +1,13 @@
 # Novedades
 
+## 1.0.17
+
+- Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
+  - Fix various 0.28.0 issues (#3074)
+  - Reduce peak RAM usage when calculating path power (#3071)
+  - Release 0.28.1 (#3076)
+  - Fix spelling of evadable
+
 ## 1.0.16
 
 - Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
