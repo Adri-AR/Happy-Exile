@@ -44,7 +44,8 @@ for b in d['bases']:
     nb={x:b[x] for x in ('n','t','st','l','imp') if b.get(x)}; nb['p']=key[k]; bases.append(nb)
 used=set(m for p in pools for m in p['mods']+p['des'])|set(v for e in d['essences'] for v in e['m'].values())
 out={'pools':pools,'bases':sorted(bases,key=lambda b:(b['t'],b.get('st') or '',b['l'])),'mods':{k:v for k,v in d['mods'].items() if k in used},
- 'essences':[{'n':e['n'],'ty':e['ty'],'l':e['l'],'m':e['m']} for e in d['essences']]}
+ 'essences':[{'n':e['n'],'ty':e['ty'],'l':e['l'],'m':e['m']} for e in d['essences']],
+ 'esp':d.get('esp',[])}
 json.dump(out,open(D+'/crafteo.json','w'),ensure_ascii=False,separators=(',',':'))
 json.dump({'version':'1.0.0','fuente':'POE2_HTC (Dboire9), pesos de poe2db reunidos por Krakenbul y Prohibited Library','licencia':'AGPL-3.0','url':'https://github.com/Dboire9/POE2_HTC','nota':'Valores negativos: supuestos por falta de dato. Reemplaza este archivo para actualizar los pesos.','grupos':weights},open(D+'/pesos.json','w'),separators=(',',':'),ensure_ascii=False)
 print(len(bases),'bases',len(pools),'grupos'); print(dict(stats)); print(collections.Counter(w['q'] for w in weights))

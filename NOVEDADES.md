@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.18
+
+- Simulador de crafteo: ahora reconoce los modificadores especiales de Verisium y de sangre (por ejemplo «Grants Skill: Purity of Lightning»). No se pueden fabricar con orbes, así que se muestran aparte y no cuentan en el cálculo, en lugar de salir como «No reconozco».
+
 ## 1.0.17
 
 - Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:

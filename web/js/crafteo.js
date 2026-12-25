@@ -78,7 +78,7 @@ const idsT = t => t.opts.flatMap(o => o.ids);
 async function leer(raw, arg = {}) {
   const T = alIngles(raw), { item } = await eng('tryItem', { raw: T.raw });
   const base = D.crafteo.bases.find(b => b.n === item.base); if (!base) throw new Error('basecraft');
-  st.base = base; st.ilvl = item.ilvl || 82; const { mods, unk } = reconocer(ctxOf(), item.lines);
+  st.base = base; st.ilvl = item.ilvl || 82; const { mods, unk, esp } = reconocer(ctxOf(), item.lines); st.esp = esp || [];
   st.own = { r: item.rarity === 'NORMAL' ? 0 : item.rarity === 'MAGIC' ? 1 : 2, mods }; st.unk = [...T.desconocidas, ...unk]; st.pegRaw = T.raw; st.pegN = st.own.r + '|' + st.ilvl + '|' + mods.map(m => m.id + (m.src || '')).join(); st.name = item.title || N(item.base); st.corrupted = item.corrupted; st.mode = arg.caido ? 'mejorar' : 'igual'; st.caido = !!arg.caido; st.gen = st.autoGen = false; st.slot = arg.slot; st.planes = st.orbes = null; st.start = null; st.grado = 0; st.item = null; st.log = []; st.rehacer = []; st.spent = {}; st.advice = null;
   st.targets = mods.filter(m => m.side).map(m => ({ fam: m.fam, side: m.side, g: m.g, des: !!m.des, own: m, src: m.src, frac: !!m.frac, opts: [{ fam: m.fam, ids: m.frac ? [m.id] : idsDesde(m.fam, m.l, base, st.ilvl) }] })); st.ordenado = false;
   try {
@@ -321,7 +321,7 @@ export function crafteo(root, arg) {
             h('div.seg', [[true, L('Quiero uno nuevo', 'I want a new one')], [false, L('Ya lo tengo', 'I already have it')]].map(([k, tx]) => h('button', { class: nueva === k ? 'on' : '', 'aria-pressed': nueva === k, onclick: () => { st.nuevaBase = k; draw(); } }, tx)))))),
       h('div.panel', { style: 'margin-top:18px' }, h('h2', nueva ? L('¿Sobre qué base?', 'On which base?') : L('¿Qué base es?', 'Which base is it?')), elige(b => nueva ? (setBase(b), st.ilvl = 82, recalc(), st.mode = 'igual', st.name = N(b.n), st.paso = 2, st.max = 2, draw()) : caidoDe(b))));
   }
-  const caidoDe = b => { setBase(b); st.ilvl = 82; st.caido = true; st.manual = true; st.gen = st.autoGen = false; st.mode = 'mejorar'; st.own = { r: 1, mods: [] }; st.name = N(b.n); st.unk = []; recalc(); st.paso = 2; st.max = 2; analiza(); };
+  const caidoDe = b => { setBase(b); st.ilvl = 82; st.caido = true; st.manual = true; st.gen = st.autoGen = false; st.mode = 'mejorar'; st.own = { r: 1, mods: [] }; st.name = N(b.n); st.unk = []; st.esp = []; recalc(); st.paso = 2; st.max = 2; analiza(); };
   /** Lista de modificadores para elegir uno (de un lado). */
   function eligeFam(side, titulo, cb, excl) {
     let q = ''; const box = h('div'), dl = dialog(titulo, box), l = h('div.lista');
@@ -389,6 +389,7 @@ export function crafteo(root, arg) {
       statsObjeto(),
       st.manual ? h('div', h('div.seg', { style: 'margin:10px 0 4px' }, [L('Blanco', 'White'), L('Azul', 'Blue'), L('Amarillo', 'Yellow')].map((tx, i) => h('button', { class: O.r === i ? 'on' : '', 'aria-pressed': O.r === i, onclick: () => { O.r = i; analiza(); pide(); } }, tx))), h('div.fila.mini', { style: 'margin:6px 0' }, h('span.tenue', L('¿Qué lleva ya?', 'What does it have?')), h('button.li.mini', { onclick: () => anade('p') }, L('Añadir prefijo', 'Add prefix')), h('button.li.mini', { onclick: () => anade('s') }, L('Añadir sufijo', 'Add suffix')))) : null,
       lado('p'), lado('s'),
+      st.esp?.length ? h('p.mini', { style: 'margin-top:8px' }, L('Modificadores especiales (Verisium o sangre): no se pueden fabricar con orbes, así que no cuentan en el cálculo: ', 'Special modifiers (Verisium or Blood): they cannot be made with orbs, so they are left out of the calculation: ') + st.esp.map(e => e.t).join('; ')) : null,
       st.unk?.length ? h('p.ojo.mini', { style: 'margin-top:8px' }, L('No reconozco: ', 'Not recognised: ') + st.unk.join('; ')) : null,
       st.corrupted ? h('p.ojo.mini', { style: 'margin-top:8px' }, L('Está corrupto: ya no se puede craftear, pero sí fabricar otro igual.', 'It is corrupted: it cannot be crafted any more, but you can make another like it.')) : null,
       O && (O.mods.length || O.r === 0) ? h('div.fila', { style: 'margin-top:12px;flex-wrap:wrap' }, h('button', { onclick: () => guardaObjeto(st.pegRaw && st.pegN === firmaO(O) ? st.pegRaw : rawFin(O.r, O.mods), st.name) }, L('Guardar este objeto', 'Save this item')), S.b ? h('button', { onclick: () => probar(null, st.pegRaw && st.pegN === firmaO(O) ? st.pegRaw : rawFin(O.r, O.mods)) }, L('Probar en mi build', 'Try on my build')) : null) : null);

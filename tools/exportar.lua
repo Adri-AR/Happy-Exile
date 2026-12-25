@@ -129,7 +129,17 @@ for bid, b in pairs(data.itemBases) do
 end
 local ess = arr {}
 for id, e in pairs(data.essences) do local m = {} for k, v in pairs(e.mods) do m[k] = v; local x = data.itemMods.Item[v] or (data.itemMods.Exclusive or {})[v] if x then addMod({}, v, x) end end ess[#ess + 1] = { n = e.name, ty = e.type, l = e.tierLevel, m = m, id = id } end
-save("crafteo_base.json", { pools = pools, bases = bases, mods = mods, essences = ess })
+-- modificadores que no salen al craftear con orbes: los de Verisium (aleación) y los de sangre (conquistadores)
+local esp = arr {}
+local function addEsp(tipo, m)
+	if m.type ~= "Prefix" and m.type ~= "Suffix" then return end
+	local l = arr {} for i, t in ipairs(m) do l[i] = t end
+	esp[#esp + 1] = { k = tipo, s = m.type == "Prefix" and "p" or "s", x = l }
+end
+for _, m in pairs(LoadModule("Data/ModBloodmarked")) do addEsp("blood", m) end
+for _, m in pairs(data.itemMods.Item) do if m.affix == "Verisium" then addEsp("alloy", m) end end
+table.sort(esp, function(a, b) return (a.x[1] or "") < (b.x[1] or "") end)
+save("crafteo_base.json", { pools = pools, bases = bases, mods = mods, essences = ess, esp = esp })
 print("bases", #bases, "grupos", #pools, "esencias", #ess)
 local miss = 0 for _, e in ipairs(ess) do for k, v in pairs(e.m) do if not mods[v] then miss = miss + 1 if miss < 6 then print("falta", e.n, k, v) end end end end print("mods de esencia sin datos", miss)
 for k in pairs(data.itemMods) do io.write(k, " ") end print()

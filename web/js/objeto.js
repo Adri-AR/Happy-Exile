@@ -23,7 +23,12 @@ export function reconocer(ctx, lines) {
     const c = all.filter(m => !m.des && m.x.length === 1 && sk(m.x[0]) === sk(t) && !mods.some(o => o.g === m.g && o.side === m.side)); if (!c.length) { unk.push(t); continue; }
     const v = nums(t)[0] || 0, d = m => Math.min(...rng(m.x[0])[0].map(x => Math.abs(x - v))); mods.push({ ...c.reduce((a, b) => d(b) < d(a) ? b : a), src: [t], near: true });
   }
-  return { mods, unk };
+  // modificadores especiales (Verisium, sangre de conquistador): salen de otras fuentes y no se fabrican con orbes
+  const E = D.crafteo.esp || [], esp = [], libres = [];
+  for (const t of unk) { const e = E.find(m => m.x.length === 1 && sk(m.x[0]) === sk(t) && fits(t, m.x[0])); if (e) esp.push({ t, k: e.k }); else libres.push(t); }
+  // «Grants Skill: Level 18 X» es la habilidad que concede el modificador especial «Grants Skill: X»
+  const unk2 = libres.filter(t => { const g = t.match(/^Grants Skill: Level \d+ (.+)$/); return !(g && esp.some(e => e.t === 'Grants Skill: ' + g[1])); });
+  return { mods, unk: unk2, esp };
 }
 const VALUE = [[/Light Radius|Attribute Requirements|per enemy killed|Thorns|per Enemy Hit/i, 0], [/Stun|Regeneration per second|Accuracy|Duration on you|Flask|Charm|Leech|Recoup|Damage taken/i, .35], [/to (Strength|Dexterity|Intelligence)$/i, .5], [/Movement Speed|maximum Life|Energy Shield|Resistance|Level of all|Critical|Attack Speed|Cast Speed|Damage|Spirit|Rarity/i, 1]];
 export const worth = m => { const t = m.x.join(' '); for (const [re, v] of VALUE) if (re.test(t)) return v; return .6; };
