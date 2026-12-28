@@ -12,13 +12,18 @@ let cam = null;
 // La ascendencia se dibuja en el hueco central del árbol (como en el juego), dentro de este radio.
 const HUECO = 1330;
 /** Copia de los nodos y uniones con la ascendencia elegida movida y encogida al centro. */
+/** Ascendencias que cambian a otra (la Abyssal Lich usa los nodos de la Lich): nombre de la que aporta los nodos. */
+const base = (T, a) => { if (!T._rep) { T._rep = {}; for (const c of T.classes) for (const x of c.asc) if (x.rep) T._rep[x.name] = x.rep; } return T._rep[a] || a; };
+/** Pone a esos nodos el nombre, efecto e icono de la ascendencia elegida. */
+function variante(T, asc) { for (const n of T.nodes) if (n.ov) { n.o0 = n.o0 || { n: n.n, s: n.s, c: n.c }; const o = n.ov[asc] || n.o0; n.n = o.n; n.s = o.s; n.c = o.c; } }
 function colocar(T, asc) {
-  const ns = T.nodes.filter(n => n.a === asc);
+  variante(T, asc); const ba = base(T, asc);
+  const ns = T.nodes.filter(n => n.a === ba);
   if (!asc || !ns.length) return { V: T.nodes, E: T.edges, M: D.nodo, k: 1 };
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const n of ns) { a = Math.min(a, n.x); b = Math.min(b, n.y); c = Math.max(c, n.x); d = Math.max(d, n.y); }
   const cx = (a + c) / 2, cy = (b + d) / 2, rad = Math.max(...ns.map(n => Math.hypot(n.x - cx, n.y - cy))) + 90, k = Math.min(1, HUECO / rad);
   const tx = x => (x - cx) * k, ty = y => (y - cy) * k;
-  const M = new Map(D.nodo), V = T.nodes.map(n => { if (n.a !== asc) return n; const m = { ...n, x: tx(n.x), y: ty(n.y), dentro: true }; M.set(n.i, m); return m; });
+  const M = new Map(D.nodo), V = T.nodes.map(n => { if (n.a !== ba) return n; const m = { ...n, x: tx(n.x), y: ty(n.y), dentro: true }; M.set(n.i, m); return m; });
   const E = T.edges.map(e => e.length > 2 && M.get(e[0])?.dentro && M.get(e[1])?.dentro ? [e[0], e[1], tx(e[2]), ty(e[3])] : e);
   return { V, E, M, k };
 }
@@ -36,7 +41,7 @@ export function arbol(root) {
   let vista = 'cambios', flt = S.difFlt || 'todos', modo = S.modoSet || 0, sets = {}, osets = {}, diff = new Map(), match = null, hot = null, path = new Set(), deps = new Set(), alloc = new Set(), granted = new Set(), over = {}, other = null, hi = new Set(), pins = {};
   if (matchMedia('(max-width: 760px)').matches) root.classList.add('plegado');
   fill(root, cv, h('div.sobre.izq', asa, info, find, count, sug), h('div.sobre.der.fila', h('button', { onclick: () => zoom(1.35), 'aria-label': L('Acercar', 'Zoom in') }, '+'), h('button', { onclick: () => zoom(1 / 1.35), 'aria-label': L('Alejar', 'Zoom out') }, '−'), h('button', { onclick: () => center() }, L('Mi árbol', 'My tree')), h('button', { onclick: () => centerAsc() }, L('Ascendencia', 'Ascendancy'))), globo);
-  const vis = n => !n.a || n.a === S.b.asc || alloc.has(n.i);
+  const vis = n => !n.a || n.a === base(T, S.b.asc) || alloc.has(n.i);
   let G = colocar(T, S.b.asc), Gasc = S.b.asc;
   const nodo = i => G.M.get(i);
   const size = () => { const r = root.getBoundingClientRect(), k = devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; paint(); };
@@ -190,7 +195,7 @@ export function arbol(root) {
   const panelAsc = () => {
     const b = S.b, cl = T.classes.find(c => c.id === b.classId), p = b.points, libres = 8 - p.asc;
     const elige = v => act('class', { classId: b.classId, ascId: v }).then(() => { if (v) setTimeout(centerAsc, 50); });
-    const ops = (cl?.asc || []).filter(a => T.nodes.some(n => n.a === a.name));
+    const ops = (cl?.asc || []).filter(a => T.nodes.some(n => n.a === (a.rep || a.name)));
     const sel = h('div.ascretratos', { role: 'radiogroup', 'aria-label': L('Ascendencia', 'Ascendancy') }, ops.map(a => h('button.ascret', { role: 'radio', 'aria-checked': String(a.id === b.ascId), class: a.id === b.ascId ? 'on' : '', title: N(a.name), onclick: () => { if (a.id !== b.ascId) elige(a.id); } }, h('img', { src: claseUrl(a.name), alt: '' }), h('span', N(a.name)))));
     if (b.asc && libres > 0 && ascRev !== S.rev) { ascRev = S.rev; ascSug = null; eng('suggestNodes', { goal: 'both', depth: 8, soloAsc: true, maxCost: libres }).then(r => { ascSug = r.list.slice(0, 4); if (root.isConnected) update(); }).catch(() => { ascSug = []; }); }
     return h('section.ascpanel', h('div.fila.entre', h('h3', L('Ascendencia', 'Ascendancy')), b.asc ? h('b', `${p.asc} / 8`) : null), sel,
@@ -202,7 +207,7 @@ export function arbol(root) {
   };
   const update = () => {
     const b = S.b; if (Gasc !== b.asc) { G = colocar(T, b.asc); Gasc = b.asc; } alloc = new Set(b.tree.alloc); granted = new Set(b.tree.granted); over = b.tree.over || {}; sets = b.tree.sets || {}; other = S.other && S.showOther ? new Set(S.other.tree.alloc) : null; diff = new Map(); flt = S.difFlt || 'todos'; osets = S.other?.tree.sets || {};
-    if (other) { const os = osets, cat = (al, st, i) => al.has(i) ? (st[i] || 0) : -1; for (const n of T.nodes) { if (n.t === 'ClassStart' || n.t === 'AscendClassStart' || granted.has(n.i) || (n.a && n.a !== b.asc) || !R[n.t]) continue; const a = cat(alloc, sets, n.i), bb = cat(other, os, n.i); if (a !== bb) diff.set(n.i, { a, b: bb, k: a >= 0 && bb < 0 ? 'q' : a < 0 && bb >= 0 ? 'p' : 'm' }); } }
+    if (other) { const os = osets, cat = (al, st, i) => al.has(i) ? (st[i] || 0) : -1; for (const n of T.nodes) { if (n.t === 'ClassStart' || n.t === 'AscendClassStart' || granted.has(n.i) || (n.a && n.a !== base(T, b.asc)) || !R[n.t]) continue; const a = cat(alloc, sets, n.i), bb = cat(other, os, n.i); if (a !== bb) diff.set(n.i, { a, b: bb, k: a >= 0 && bb < 0 ? 'q' : a < 0 && bb >= 0 ? 'p' : 'm' }); } }
     vista = S.other && S.showOther ? (S.difVista || 'cambios') : 'cambios'; if (vista !== 'cambios') flt = 'todos';
     if (vista === 'otro') { const o = S.other, oa = o.asc; if (Gasc !== oa) { G = colocar(T, oa); Gasc = oa; } alloc = new Set(o.tree.alloc); granted = new Set(o.tree.granted || []); over = o.tree.over || {}; sets = o.tree.sets || {}; other = null; }
     path = new Set(); deps = new Set();

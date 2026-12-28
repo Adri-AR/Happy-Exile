@@ -16,6 +16,16 @@ for id, n in pairs(build.spec.nodes) do
 		local sd = arr {} for i, l in ipairs(t.sd or {}) do sd[i] = l end
 		local e = { i = id, x = r1(t.x), y = r1(t.y), t = t.type, n = t.dn, s = sd, c = t.icon, a = t.ascendancyName, g = t.group and t.g, at = t.isAttribute, un = t.unlockConstraint and arr(copyTable(t.unlockConstraint.nodes, true)), mc = t.isMultipleChoiceOption, mv = t.isMultipleChoiceVariant, fr = t.isFreeAllocate, cs = t.classesStart and arr(copyTable(t.classesStart, true)) }
 		if t.options then e.o = arr {} for i, o in ipairs(t.options) do local s = arr {} for j, l in ipairs(o.stats or o.sd or {}) do s[j] = l end e.o[i] = { n = o.name or o.dn, s = s, e = o.effectId, u = o.unlockedBy and arr(copyTable(o.unlockedBy, true)) } end end
+		-- ascendencias que cambian algunos nodos de otra (la Abyssal Lich sobre la Lich): su nombre, efecto e icono
+		if t.isSwitchable and t.options then
+			for k, o in pairs(t.options) do
+				if type(k) == "string" and o.ascendancyName and (o.name or o.stats or o.icon) then
+					local sd2 = arr {} for i, l in ipairs(o.stats or t.sd or {}) do sd2[i] = l end
+					e.ov = e.ov or {}
+					e.ov[k] = { n = o.name or t.dn, s = sd2, c = o.icon or t.icon }
+				end
+			end
+		end
 		nodes[#nodes + 1] = e
 	end
 end
@@ -77,7 +87,7 @@ save("arbol_arte.json", arteArbol)
 local classes = arr {}
 for id, c in pairs(tree.classes) do
 	local l = arr {}
-	for i, a in pairs(c.classes) do if i > 0 then local bg = a.background; l[#l + 1] = { id = i, name = a.name, int = a.internalId } end end
+	for i, a in pairs(c.classes) do if i > 0 then local bg = a.background; l[#l + 1] = { id = i, name = a.name, int = a.internalId, rep = a.replace } end end
 	classes[#classes + 1] = { id = id, name = c.name, asc = l, str = c.base_str, dex = c.base_dex, int = c.base_int, start = c.startNodeId }
 end
 save("arbol.json", { nodes = nodes, edges = edges, sprites = sprites, classes = classes })

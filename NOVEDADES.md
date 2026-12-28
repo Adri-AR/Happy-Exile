@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.20
+
+- Árbol de pasivas: ya sale la ascendencia Abyssal Lich de la Bruja. Usa los nodos de la Lich y cambia el nombre y el efecto de algunos, y el árbol los muestra según la que elijas.
+
 ## 1.0.19
 
 - Equipo: al probar un arma ya se puede equipar en Arma 1 o Arma 2 aunque tengas activo el segundo juego de armas.
