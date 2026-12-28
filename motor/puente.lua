@@ -304,7 +304,13 @@ local cur
 local function mutate(f, ...)
 	hookRage()
 	local before = cur or xml()
+	-- la habilidad principal se elige por posición: si al cambiar un objeto aparece o desaparece una habilidad que da (como Anchor Drop), hay que seguir a la misma habilidad
+	local lista = build.skillsTab and build.skillsTab.socketGroupList
+	local mi, mg = build.mainSocketGroup, lista and lista[build.mainSocketGroup]
 	local ok, err = pcall(f, ...)
+	if ok and mg and build.mainSocketGroup == mi then
+		for i, g in ipairs(build.skillsTab.socketGroupList) do if g == mg then build.mainSocketGroup = i break end end
+	end
 	if ok then ok, err = pcall(frame) end
 	if not ok then
 		loadBuildFromXML(before, "Happy Exile"); build.abortSave = false
@@ -508,7 +514,8 @@ local function validSlots(item)
 	local r = {}
 	for _, s in ipairs(build.itemsTab.orderedSlots) do
 		local ok, shown = pcall(s.IsShown, s)
-		if build.itemsTab:IsItemValidForSlot(item, s.slotName) and ((s.nodeId and build.spec.allocNodes[s.nodeId]) or (not s.nodeId and ok and shown)) then t_insert(r, s) end
+		local arma = s.slotName:match("^Weapon %d$") or s.slotName:match("^Weapon %d Swap$") -- las armas se pueden poner en los dos juegos aunque ahora se vea el otro
+		if build.itemsTab:IsItemValidForSlot(item, s.slotName) and ((s.nodeId and build.spec.allocNodes[s.nodeId]) or (not s.nodeId and ((ok and shown) or arma))) then t_insert(r, s) end
 	end
 	return r
 end

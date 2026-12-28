@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.0.19
+
+- Equipo: al probar un arma ya se puede equipar en Arma 1 o Arma 2 aunque tengas activo el segundo juego de armas.
+- Al cambiar de objeto se mantiene la misma habilidad principal. Antes, si el objeto anterior daba una habilidad propia (como Anchor Drop del Tidebreaker), al quitarlo la principal pasaba a ser otra y el daño salía mucho más bajo.
+
 ## 1.0.18
 
 - Simulador de crafteo: ahora reconoce los modificadores especiales de Verisium y de sangre (por ejemplo «Grants Skill: Purity of Lightning»). No se pueden fabricar con orbes, así que se muestran aparte y no cuentan en el cálculo, en lugar de salir como «No reconozco».
