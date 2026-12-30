@@ -1,5 +1,27 @@
 # Novedades
 
+## 1.0.21
+
+- Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
+  - Fix Spectre Spirit reservation costs for 1.0 (#3133)
+  - Fix iron will and grip definitions being swapped (#3105)
+  - Update Rage loss and delay to Poe2 values(#2910)
+  - Fix support-granted skills losing a level if supported skill is above 40 (#3118)
+  - Add support for Commanding Rage's Minion Attack Speed (#3095)
+  - Add missing Spectre skills for Faithful Archer, Cultist Archer and Surgical Experimentalist (#3200)
+  - Fix various outdated PoE1 details (#3168)
+  - Add support for Growing Peril (#3163)
+  - Allow explicit zero for Demon Form stacks and Sacrificial Flame (#3162)
+  - Add support for Blessing of the Moon tree node (#3174)
+  - Update Soul Eater cap to 50, add TotemPlacementSpeed, and parse 1.0 wordings (#3158)
+  - Add support for Satiated tree mods (#3151)
+  - Fix path to hidden notables not allowing deallocation of unnecessary nodes (#3190)
+  - [pob1-port] Fix hover on calc page for ES/Ward when there is global stat but 0 from gear (#2596)
+  - Fix passives staying allocated near an unallocated Keystone with Entwined Realities (#3160)
+  - fix: clear skill tooltip when hovering nodes without stats (#3149)
+  - Fix Crystalline Phylactery jewel effect not applying (#3154)
+  - Fix Kalandra ring, corrupted mods, and limbs not counting for affinities (#3104)
+
 ## 1.0.20
 
 - Árbol de pasivas: ya sale la ascendencia Abyssal Lich de la Bruja. Usa los nodos de la Lich y cambia el nombre y el efecto de algunos, y el árbol los muestra según la que elijas.
