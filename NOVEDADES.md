@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.23
+
+- Las runas en Equipo ahora caben en el recuadro: desplegable ajustado y el efecto debajo.
+
 ## 1.0.22
 
 - Ahora se ven y se pueden cambiar las runas de cada pieza en Equipo (un desplegable por hueco), y el daño se recalcula al momento.

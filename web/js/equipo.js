@@ -10,24 +10,25 @@ import { estimar } from './objeto.js';
 export const itemTitle = i => i.rarity === 'UNIQUE' || i.rarity === 'RELIC' ? N(i.title || i.name) : i.title || N(i.base) || i.name;
 /** Imagen del objeto; si no carga, una silueta de su tipo. */
 export const itemIcon = (i, slot) => { const alt = () => silueta(i.type || deHueco(slot), false, D.crafteo.bases.find(b => b.n === i.base)?.st); const im = (['UNIQUE', 'RELIC'].includes(i.rarity) && icon(i.title)) || icon(i.base); if (!im) return alt(); im.onerror = () => im.replaceWith(alt()); return im; };
-export function ficha(i) {
+export function ficha(i, sinRunas) {
   const p = [i.dps && L('Daño por segundo: ', 'DPS: ') + nf(i.dps), i.armour && L('Armadura: ', 'Armour: ') + nf(i.armour), i.evasion && L('Evasión: ', 'Evasion: ') + nf(i.evasion), i.es && L('Escudo de energía: ', 'Energy shield: ') + nf(i.es), i.quality && L('Calidad: ', 'Quality: ') + i.quality + ' %'].filter(Boolean);
   let last = null;
   return h('div.obj', h('h3', { class: i.rarity }, itemTitle(i)), h('div.tenue', N(i.base), i.level ? L(', nivel ', ', level ') + i.level : ''), p.length ? h('p', { style: 'margin-top:6px' }, p.join(' · ')) : null,
-    h('ul.ls', i.lines.map(l => { const sep = last && last !== l.k && l.k === 'explicit'; last = l.k; return [sep ? h('hr') : null, h('li', { class: l.k }, M(l.t), l.bad ? h('span.mini.mal', L(' (el motor no lo calcula)', ' (not calculated)')) : null)]; })), i.runes.length ? h('p.tenue.mini', L('Runas: ', 'Runes: ') + i.runes.map(N).join(', ')) : null, i.corrupted ? h('p.mal', L('Corrupto', 'Corrupted')) : null);
+    h('ul.ls', i.lines.map(l => { const sep = last && last !== l.k && l.k === 'explicit'; last = l.k; return [sep ? h('hr') : null, h('li', { class: l.k }, M(l.t), l.bad ? h('span.mini.mal', L(' (el motor no lo calcula)', ' (not calculated)')) : null)]; })), i.runes.length && !sinRunas ? h('p.tenue.mini', L('Runas: ', 'Runes: ') + i.runes.map(N).join(', ')) : null, i.corrupted ? h('p.mal', L('Corrupto', 'Corrupted')) : null);
 }
 /** Huecos de runa de un objeto: ver lo que lleva cada uno y cambiarlo. */
 function runasUI(it) {
-  const box = h('div', { style: 'margin-top:8px' });
+  const box = h('div', { style: 'margin-top:10px;min-width:0' });
   eng('runes', { id: it.id }).then(r => {
     if (!r || !r.sockets) return;
     const rows = [];
     for (let i = 1; i <= r.sockets; i++) {
-      const cur = r.cur[i - 1] || 'None', sel = h('select', { 'aria-label': L('Runa del hueco ', 'Rune in socket ') + i, style: 'max-width:100%', onchange: async () => { sel.disabled = true; await act('setRune', { id: it.id, i, name: sel.value }); } },
-        r.list.map(x => h('option', { value: x.name, selected: x.name === cur }, x.name === 'None' ? L('(vacío)', '(empty)') : N(x.name) + ' — ' + x.lines.join('; '))));
-      rows.push(h('div.fila', { style: 'margin:3px 0;align-items:center' }, h('span.tenue.mini', L('Hueco ', 'Socket ') + i), sel));
+      const cur = r.cur[i - 1] || 'None', efecto = h('div.tenue.mini', { style: 'margin-top:2px;overflow-wrap:anywhere' }, (r.list.find(x => x.name === cur)?.lines || []).filter(l => l !== 'None').join(' · '));
+      const sel = h('select', { 'aria-label': L('Runa del hueco ', 'Rune in socket ') + i, style: 'display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis', onchange: async () => { sel.disabled = true; await act('setRune', { id: it.id, i, name: sel.value }); } },
+        r.list.map(x => h('option', { value: x.name, selected: x.name === cur }, x.name === 'None' ? L('(vacío)', '(empty)') : N(x.name))));
+      rows.push(h('div', { style: 'margin:6px 0;min-width:0' }, h('div.tenue.mini', L('Hueco ', 'Socket ') + i), sel, efecto));
     }
-    fill(box, h('div', h('p.tenue.mini', { style: 'margin:0' }, L('Runas', 'Runes')), rows));
+    fill(box, h('div', h('h4', { style: 'margin:0 0 2px' }, L('Runas', 'Runes')), rows));
   }).catch(() => {});
   return box;
 }
@@ -84,7 +85,7 @@ export function equipo(root, arg) {
         h('div.fila', { style: 'gap:34px;align-items:flex-start' }, h('div', gr(L('Frascos', 'Flasks'), main.filter(s => /Flask/.test(s.slot)))), h('div', gr(L('Viales', 'Charms'), main.filter(s => /Charm/.test(s.slot)))), h('div', gr(L('Otros', 'Other'), main.filter(s => !AREA[s.slot] && !swap(s) && !s.node && !/Charm|Flask/.test(s.slot)))), h('div', gr(L('Segundo juego de armas', 'Second weapon set'), main.filter(s => swap(s) && (s.item || cfg.mode === 'adv'))))), gr(L('Joyas del árbol', 'Tree jewels'), main.filter(s => s.node)),
         guardados().length ? [h('h3', { style: 'margin:22px 0 6px' }, L('Mis objetos guardados', 'My saved items')), h('div.tira', guardados().map(o => h('div.guard', h('button.hq.chico', { class: 'b' + o.item.rarity, 'aria-label': o.name, onmouseenter: e => asoma(o.item, null, e), onmouseleave: quita, onclick: () => { quita(); probar(null, o.raw); } }, itemIcon(o.item)), h('small', o.name), h('button.x', { 'aria-label': L('Quitar ', 'Remove ') + o.name, title: L('Quitar', 'Remove'), onclick: async () => { quita(); await borraObjeto(o); draw(); } }, '×'))))] : null,
         loose.length ? [h('h3', { style: 'margin:22px 0 6px' }, L('Guardados sin equipar', 'Stored, not equipped')), h('div.tira', loose.map(i => h('button.hq.chico', { class: 'b' + i.rarity, onmouseenter: e => asoma(i, null, e), onmouseleave: quita, onclick: async () => { quita(); const { raw } = await eng('itemRaw', { id: i.id }); probar(null, raw); } }, itemIcon(i))))] : null),
-        h('aside.panel', { style: 'position:sticky;top:0' }, [it ? h('div.fila', { style: 'align-items:flex-start;flex-wrap:nowrap' }, h('div', { style: 'flex:1' }, ficha(it), runasUI(it)), h('span.grande', itemIcon(it, sel))) : h('div', { style: 'text-align:center;padding:20px 0' }, h('span.grande', silueta(deHueco(sel), true)), h('h3', slotName(sel)), h('p.tenue', { style: 'margin:4px auto' }, L('Este hueco está vacío.', 'This slot is empty.'))), it && worth?.without[sel] ? h('div.caja', h('p.tenue.mini', { style: 'margin:0' }, L('Lo que esta pieza suma a tu build', 'What this piece adds to your build')), deltas(worth.without[sel], worth.base)) : null,
+        h('aside.panel', { style: 'position:sticky;top:0' }, [it ? h('div.fila', { style: 'align-items:flex-start;flex-wrap:nowrap' }, h('div', { style: 'flex:1' }, ficha(it, true), runasUI(it)), h('span.grande', itemIcon(it, sel))) : h('div', { style: 'text-align:center;padding:20px 0' }, h('span.grande', silueta(deHueco(sel), true)), h('h3', slotName(sel)), h('p.tenue', { style: 'margin:4px auto' }, L('Este hueco está vacío.', 'This slot is empty.'))), it && worth?.without[sel] ? h('div.caja', h('p.tenue.mini', { style: 'margin:0' }, L('Lo que esta pieza suma a tu build', 'What this piece adds to your build')), deltas(worth.without[sel], worth.base)) : null,
           h('div.acc', h('button.pri', { onclick: () => probar(sel) }, it ? L('Cambiar por otro', 'Replace') : L('Pegar un objeto', 'Paste an item')), h('button', { onclick: () => unicos(sel) }, L('Tienda: buscar para este hueco', 'Shop: search for this slot')), it && it.rarity !== 'UNIQUE' && D.crafteo.bases.some(x => x.n === it.base) ? h('button', { onclick: async () => { const { raw } = await eng('itemRaw', { id: it.id }); go('crafteo', { raw, id: it.id, slot: sel }); } }, L('Cómo craftearlo', 'How to craft it')) : null, it && h('button', { onclick: async () => { const { raw } = await eng('itemRaw', { id: it.id }); const t = h('textarea', { value: raw, style: 'min-height:260px' }); dialog(L('Editar objeto', 'Edit item'), h('div', h('p.tenue', L('Cambia los números o las líneas. Los textos van en inglés.', 'Change numbers or lines.')), t), { buttons: [{ t: L('Aplicar', 'Apply'), pri: true, do: async () => !!(await act('editItem', { id: it.id, raw: t.value })) }] }); } }, L('Editar', 'Edit')), it && h('button', { onclick: async () => { const { raw } = await eng('itemRaw', { id: it.id }); guardaObjeto(raw, itemTitle(it), () => draw()); } }, L('Guardar', 'Save')), it && h('button.li', { onclick: () => act('unequip', { slot: sel }) }, L('Desequipar', 'Unequip'))), panelOps()])));
     root.scrollTop = y;
     if (wr !== S.rev) { wr = S.rev; eng('itemWorth').then(r => { worth = r; if (root.isConnected && S.view === 'equipo') draw(); }).catch(() => {}); }
