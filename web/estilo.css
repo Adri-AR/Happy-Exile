@@ -87,6 +87,8 @@ dialog{background:var(--mesa);color:inherit;border:1px solid var(--alto);border-
 .aviso{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);background:var(--papel);color:var(--tinta);padding:11px 20px;border-radius:8px;font-weight:500;z-index:50;max-width:80vw;box-shadow:0 6px 30px #0009}.aviso.err{background:#f7c4b8;color:#46130a}
 .seg{display:inline-flex;border:1px solid var(--linea);border-radius:7px;overflow:hidden}.seg button{border:0;border-radius:0;background:none}.seg button.on,button.on:hover:not(:disabled){background:var(--papel);color:var(--tinta)}
 .trab{opacity:.6;pointer-events:none}
+.pildora{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:9px 16px;border-radius:999px;background:#1a2036;color:#f3ead3;border:1px solid #e8b84a;box-shadow:0 4px 16px rgba(0,0,0,.45);font-weight:700}
+.pildora .girando{width:16px;height:16px}
 @media(prefers-reduced-motion:no-preference){.d.nuevo{animation:lat .9s ease-out}@keyframes lat{0%{background:color-mix(in srgb,var(--farol) 53%,transparent);border-radius:4px}100%{background:transparent}}}
 /* ---- versión 1.1 ---- */
 .ico{flex:none}nav button{display:flex;gap:11px;align-items:center;font-size:17px;padding:8px 12px}nav button .ico{color:var(--tenue)}nav button.act .ico{color:var(--farol)}

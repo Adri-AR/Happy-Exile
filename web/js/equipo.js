@@ -18,9 +18,9 @@ export function ficha(i, sinRunas) {
 }
 /** Huecos de runa de un objeto: ver lo que lleva cada uno y cambiarlo. */
 function runasUI(it) {
-  const box = h('div', { style: 'margin-top:10px;min-width:0' });
+  const box = h('div', { style: 'margin-top:10px;min-width:0' }, h('p.tenue.mini', { role: 'status' }, L('Cargando runas…', 'Loading runes…')));
   eng('runes', { id: it.id }).then(r => {
-    if (!r || !r.sockets) return;
+    if (!r || !r.sockets) { fill(box); return; }
     const rows = [];
     for (let i = 1; i <= r.sockets; i++) {
       const cur = r.cur[i - 1] || 'None', efecto = h('div.tenue.mini', { style: 'margin-top:2px;overflow-wrap:anywhere' }, (r.list.find(x => x.name === cur)?.lines || []).filter(l => l !== 'None').join(' · '));
@@ -29,7 +29,7 @@ function runasUI(it) {
       rows.push(h('div', { style: 'margin:6px 0;min-width:0' }, h('div.tenue.mini', L('Hueco ', 'Socket ') + i), sel, efecto));
     }
     fill(box, h('div', h('h4', { style: 'margin:0 0 2px' }, L('Runas', 'Runes')), rows));
-  }).catch(() => {});
+  }).catch(() => fill(box));
   return box;
 }
 /** Ventana para probar un objeto pegado y ver qué cambia antes de equiparlo. */

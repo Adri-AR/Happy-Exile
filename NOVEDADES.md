@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.24
+
+- Aviso «Calculando…» cuando el motor tarda en responder (cambiar objetos, runas, árbol…) y «Cargando runas…» en Equipo.
+
 ## 1.0.23
 
 - Las runas en Equipo ahora caben en el recuadro: desplegable ajustado y el efecto debajo.

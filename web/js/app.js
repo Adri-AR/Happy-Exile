@@ -18,11 +18,18 @@ const VIEWS = {
 let view, holder, pulse, bar, navEl;
 
 /** Aplica un cambio a la build, actualiza todo y muestra qué ha cambiado. */
+// Aviso pequeño «Calculando…» si el motor tarda más de un momento
+let nCalc = 0, pild = null, tPild = 0;
+function calculando(on) {
+  nCalc = Math.max(0, nCalc + (on ? 1 : -1));
+  if (nCalc && !pild && !tPild) tPild = setTimeout(() => { tPild = 0; if (nCalc && !pild) { pild = h('div.pildora', { role: 'status', 'aria-live': 'polite' }, h('i.girando'), h('span', L('Calculando…', 'Calculating…'))); document.body.append(pild); } }, 250);
+  if (!nCalc) { clearTimeout(tPild); tPild = 0; pild?.remove(); pild = null; }
+}
 export async function act(cmd, p) {
-  S.busy++; holder?.classList.add('trab');
+  S.busy++; holder?.classList.add('trab'); calculando(true);
   try { const b = await eng(cmd, p); S.prev = S.b?.m; S.b = b; S.rev = (S.rev || 0) + 1; S.dirty = true; refresh(); return b; }
   catch (e) { fail(e); return null; }
-  finally { S.busy--; holder?.classList.remove('trab'); }
+  finally { S.busy--; holder?.classList.remove('trab'); calculando(false); }
 }
 // Secciones visitadas, para que el botón «atrás» del móvil o del navegador vuelva a la anterior
 const pila = [];
