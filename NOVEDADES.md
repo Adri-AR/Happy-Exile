@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.0.22
+
+- Ahora se ven y se pueden cambiar las runas de cada pieza en Equipo (un desplegable por hueco), y el daño se recalcula al momento.
+
 ## 1.0.21
 
 - Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:

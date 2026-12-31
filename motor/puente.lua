@@ -580,6 +580,32 @@ H.editItem = function(p) return mutate(function()
 	local item = parse(p.raw); item.id = p.id
 	it:AddItem(item, true); it:PopulateSlots(); it:AddUndoState()
 end) end
+-- runas de un objeto: huecos, las puestas y las que se le pueden poner
+function H.runes(p)
+	local it = build.itemsTab; local item = it.items[p.id]
+	if not item then return { sockets = 0, cur = arr {}, list = arr {} } end
+	local n = item.itemSocketCount or 0
+	local list, cur = arr {}, arr {}
+	if n > 0 then
+		for _, r in ipairs(it:GetValidRunesForItem(item)) do
+			local ls = arr {}
+			for _, l in ipairs(r.lines or {}) do ls[#ls + 1] = strip(l) end
+			list[#list + 1] = { name = r.name, lines = ls, req = r.req, limit = r.limit }
+		end
+	end
+	for i = 1, n do cur[i] = (item.runes and item.runes[i]) or "None" end
+	return { sockets = n, cur = cur, list = list }
+end
+H.setRune = function(p) return mutate(function()
+	local it = build.itemsTab; local item = it.items[p.id]
+	if not item then error("objeto", 0) end
+	item.runes = item.runes or {}
+	for i = #item.runes + 1, item.itemSocketCount or 0 do item.runes[i] = "None" end
+	item.runes[p.i] = p.name
+	item:UpdateRunes(); item:BuildAndParseRaw()
+	local nu = parse(item:BuildRaw()); nu.id = p.id
+	it:AddItem(nu, true); it:PopulateSlots(); it:AddUndoState()
+end) end
 function H.itemRaw(p) local i = build.itemsTab.items[p.id]; return { raw = i and i:BuildRaw() } end
 -- efecto de quitar cada pieza: dice qué aporta cada una
 function H.itemWorth()
