@@ -1,5 +1,11 @@
 # Novedades
 
+## 1.0.25
+
+- Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
+  - Fix trader searches for shields and quarterstaves (#3108)
+  - Fix Leylines' buff not applying more damage (#2751)
+
 ## 1.0.24
 
 - Aviso «Calculando…» cuando el motor tarda en responder (cambiar objetos, runas, árbol…) y «Cargando runas…» en Equipo.
