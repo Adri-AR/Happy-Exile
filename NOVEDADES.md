@@ -1,5 +1,35 @@
 # Novedades
 
+## 1.0.26
+
+- Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
+  - Fix attribute names in .build import (#3220)
+  - Add Undying Hate and Heroic Tragedy support (#3194)
+  - Fix Enduring Legacy requiring "Banner Planted" config (#3221)
+  - Remove more removed mods from Kulemak ring (#3219)
+  - Fix trader resulting in a too complex search (#3216)
+  - Update the exporter and crafting controls to prevent invalid modifier combinations (#3215)
+  - Fix Satiated to grant damage gained as extra Physical (#3214)
+  - Fix character import removing equipment from other item sets (#3211)
+  - Exclude path-connected nodes from Entwined Realities test (#3212)
+  - Keep Trade Query Options when reopening the Trade popup for the same item (#3210)
+  - Show the active ascendancy's nodes in the center of the tree (#3218)
+  - Fix quality on skills granted by items (#2577)
+  - Increase max stat increase to 10x for trader (#3202)
+  - Add ascendancy flavour text (#3203)
+  - Fix line splitting on consecutive \n\n in statdesc and StatDescriber (#3205)
+  - Fix Charm Effect per empty Charm slot being ignored (#3156)
+  - Fix some minion skills always using their level 1 values (#3159)
+  - Fix secondary skill attack multipliers at 100% base damage (#3198)
+  - Add support for Ambushing modifiers (#2770)
+  - Add support for Lunaris Boosted from Crescent Daggers (#3196)
+  - Fix critical-hit bonuses applying to non-critical ailments (#3182)
+  - Parse Surpassing chance to Pierce a target (#2775)
+  - ci(spellcheck): harden config fetch and bump action versions (#3153)
+  - Fix import of Prospero's Coins from the AssassinCoins inventory (#3139)
+  - Fix lucky block only applying to melee block (#3142)
+  - Fix default attacks attaching to wrong weapon (#3143)
+
 ## 1.0.25
 
 - Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:
