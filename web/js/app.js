@@ -121,11 +121,31 @@ export function ayudaCodigo() {
     h('li', L('Path of Building: pestaña «Import/Export Build», botón «Generate» y «Copy».', 'Path of Building: “Import/Export Build” tab, “Generate”, then “Copy”.')),
     h('li', L('Guías: busca «PoB» o «Path of Building». También valen los enlaces de pobb.in.', 'Guides: look for “PoB” or “Path of Building”. pobb.in links also work.'))));
 }
+/** Abre un archivo: un .build (guía), un .xml de Path of Building o un texto con el código. Devuelve true si lo abrió. */
+export async function abreArchivo(f, er, slot) {
+  er.textContent = '';
+  if (!f) return false;
+  if (f.size > 16 << 20) { er.textContent = L('Ese archivo es demasiado grande.', 'That file is too large.'); return false; }
+  cargando(true);
+  try {
+    const txt = (await f.text()).replace(/^\uFEFF/, ''), nombre = f.name.replace(/\.[^.]+$/, '');
+    if (txt.trimStart().startsWith('{')) {
+      let g; try { g = JSON.parse(txt); } catch { throw new Error('guia'); }
+      if (!g || typeof g !== 'object' || !Array.isArray(g.passives) && !Array.isArray(g.skills)) throw new Error('guia');
+      const hi = [...(g.passives || []), ...(g.skills || []), ...(g.inventory_slots || [])].map(x => x?.level_interval).map(v => Array.isArray(v) ? v[0] : v).filter(Number.isFinite);
+      await eng('guide', { g, level: Math.min(100, Math.max(90, ...hi)) }, slot || 'a');
+      const { xml } = await eng('xml', {}, slot || 'a');
+      await openXml(xml, g.name || nombre, slot);
+    } else await openCode(txt, slot, nombre);
+    return true;
+  } catch (x) { er.textContent = errText(x); return false; } finally { cargando(false); }
+}
+const selArchivo = (er, slot, done) => { const inp = h('input', { type: 'file', accept: '.build,.json,.xml,.txt,application/json,text/plain,text/xml', hidden: true, onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (await abreArchivo(f, er, slot)) done?.(); } }); return [h('button', { onclick: () => inp.click() }, L('Abrir un archivo (.build)', 'Open a file (.build)')), inp]; };
 export function codigoForm(slot, done) {
   const t = h('textarea', { placeholder: L('Pega aquí el código o un enlace de pobb.in', 'Paste the code or a pobb.in link here'), 'aria-label': L('Código de importación', 'Import code'), style: 'min-height:92px' });
   const er = h('p.mal', { role: 'alert' });
   const btn = h('button.pri', { onclick: async () => { if (!t.value.trim()) { er.textContent = L('Pega primero un código.', 'Paste a code first.'); return; } btn.disabled = true; er.textContent = ''; try { await openCode(t.value, slot); done?.(); } catch (e) { er.textContent = errText(e); } btn.disabled = false; } }, L('Importar', 'Import'));
-  return h('div.col', t, h('div.fila', btn, er), ayudaCodigo());
+  return h('div.col', t, h('div.fila', btn, selArchivo(er, slot, done), er), h('p.tenue.mini', L('Un archivo .build es una guía de Maxroll o Mobalytics: se abre como una build nueva con lo que trae la guía.', 'A .build file is a guide from Maxroll or Mobalytics: it opens as a new build with what the guide contains.')), ayudaCodigo());
 }
 /* ---------------------------------------------------------------- portada */
 // Recuerdo de builds abiertas (cifras y cuándo) y de objetos mirados en el crafteo, para la portada
@@ -165,7 +185,7 @@ async function inicio() {
   fill(d, h('div.vista.portada', { style: 'height:100%' }, h('div.hm',
     h('div.hm-cab', h('img', { src: 'img/logo.webp', alt: '' }), h('b', 'Happy Exile'), h('span', { style: 'flex:1' }), estado, S.b ? h('button', { onclick: () => { view = null; refresh(); } }, L('Volver a mi build', 'Back to my build')) : null, h('button', { onclick: ajustes }, L('Ajustes', 'Settings'))),
     h('div.hm-top', heroBox, crafteoBox),
-    h('div.hm-pega', pega, h('button.pri', { onclick: () => abrePegado(pega.value, er) }, L('Abrir', 'Open'))), er,
+    h('div.hm-pega', pega, h('button.pri', { onclick: () => abrePegado(pega.value, er) }, L('Abrir', 'Open')), selArchivo(er, undefined, null)), er,
     grid,
     h('div.hm-pie.tenue.mini', h('span', h('b', L('¿Sabías que…? ', 'Did you know? ')), T.t + '. ' + T.d), verEl),
     h('div.hm-feed', h('span', h('b', L('¿Algo que mejorar o un fallo? ', 'Something to improve or a bug? ')), L('Cuéntamelo, leo todos los mensajes.', 'Tell me, I read every message.')),

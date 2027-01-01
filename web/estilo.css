@@ -324,7 +324,7 @@ details.panel>summary{cursor:pointer;font-weight:700}
 .hm-ob:hover{border-color:var(--farol)}
 .hm-obi{width:40px;height:40px;border-radius:8px;background:var(--hondo);display:grid;place-items:center;flex:none;overflow:hidden}.hm-obi img,.hm-obi svg{max-width:34px;max-height:34px}
 .hm-obt{display:grid;flex:1;min-width:0}.hm-obt b{font-family:Alegreya,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-obp{display:grid;text-align:right}
-.hm-pega{display:flex;gap:8px;align-items:stretch;margin-top:16px}
+.hm-pega{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:16px}.hm-pega .hm-in{flex:1 1 260px;min-width:0}
 .hm-in{flex:1;resize:none;min-height:50px;max-height:160px;background:var(--hondo);border:1px solid var(--borde);border-radius:10px;padding:13px 14px;font-size:15px;line-height:1.4}
 .hm-in:focus{border-color:var(--farol)}.hm-pega .pri{padding:0 26px}
 .hm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}

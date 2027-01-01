@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.0.27
+
+- Arreglada la versión web, que no abría ningún código desde la última actualización del motor.
+- Nuevo botón «Abrir un archivo (.build)» en el inicio: abre una guía .build, un .xml de Path of Building o un texto con el código.
+
 ## 1.0.26
 
 - Motor de cálculo actualizado a la última versión de Path of Building 2 (automático). Cambios recientes de PoB2:

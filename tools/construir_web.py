@@ -52,8 +52,13 @@ with zipfile.ZipFile(out + '/motor/motor-fs.zip', 'w', zipfile.ZIP_DEFLATED, com
             b = open(a, 'rb').read()
             if r == 'src/Data/ModCache.lua' and cache: b = cache
             if r.endswith('.lua'):
-                t = b.decode('utf-8', 'surrogateescape'); u = traducir(t)
-                if u != t: cambiados += 1; b = u.encode('utf-8', 'surrogateescape')
+                t = b.decode('utf-8', 'surrogateescape')
+                if r == 'src/HeadlessWrapper.lua' and 'require("ffi")' in t:
+                    # el motor nuevo pide «ffi» (solo existe en LuaJIT) para leer zlib; el motor web usa el Inflate de respaldo
+                    i = t.index('do\n\tlocal ffi = require("ffi")'); j = t.index('\nend\n', i) + 5
+                    t = t[:i] + t[j:]
+                u = traducir(t)
+                if u != t or t != b.decode('utf-8', 'surrogateescape'): cambiados += 1; b = u.encode('utf-8', 'surrogateescape')
                 if r in EXTRA: b = b + EXTRA[r].encode()
             z.writestr(r, b); h.update(r.encode()); h.update(b); n += len(b)
     for nombre, ruta in (('compat52.lua', R + '/motor_wasm/compat52.lua'), ('puente.lua', R + '/motor/puente.lua')):
